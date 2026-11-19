@@ -1,8 +1,8 @@
 diff --git a/v5.8/output/lib-files-branded/lib.es5.d.ts b/v5.9/output/lib-files-branded/lib.es5.d.ts
-index c7619ca611a36b4247aa1cb972fc5e55f36037da..0b6090628c9bcc160ed6b4dc50d6e6736aff06b9 100644
+index 98e82e966f25e5f529dde6c6b0598995d1ff265f..9dfc078bc6b296aa19cb279f98b4937a1a05b157 100644
 --- a/v5.8/output/lib-files-branded/lib.es5.d.ts
 +++ b/v5.9/output/lib-files-branded/lib.es5.d.ts
-@@ -1387,6 +1387,7 @@ interface JSON {
+@@ -1389,6 +1389,7 @@ interface JSON {
     * @param text A valid JSON string.
     * @param reviver A function that transforms the results. This function is called for each member of the object.
     * If a member contains nested objects, the nested objects are transformed before the parent object is.
@@ -10,7 +10,7 @@ index c7619ca611a36b4247aa1cb972fc5e55f36037da..0b6090628c9bcc160ed6b4dc50d6e673
     */
    parse(
      text: string,
-@@ -1397,6 +1398,7 @@ interface JSON {
+@@ -1399,6 +1400,7 @@ interface JSON {
     * @param value A JavaScript value, usually an object or array, to be converted.
     * @param replacer A function that transforms the results.
     * @param space Adds indentation, white space, and line break characters to the return-value JSON text to make it easier to read.
@@ -18,7 +18,7 @@ index c7619ca611a36b4247aa1cb972fc5e55f36037da..0b6090628c9bcc160ed6b4dc50d6e673
     */
    stringify(
      value: unknown,
-@@ -1408,6 +1410,7 @@ interface JSON {
+@@ -1410,6 +1412,7 @@ interface JSON {
     * @param value A JavaScript value, usually an object or array, to be converted.
     * @param replacer An array of strings and numbers that acts as an approved list for selecting the object properties that will be stringified.
     * @param space Adds indentation, white space, and line break characters to the return-value JSON text to make it easier to read.
@@ -26,7 +26,7 @@ index c7619ca611a36b4247aa1cb972fc5e55f36037da..0b6090628c9bcc160ed6b4dc50d6e673
     */
    stringify(
      value: unknown,
-@@ -1743,7 +1746,9 @@ interface Array<T> {
+@@ -1745,7 +1748,9 @@ interface Array<T> {
    /**
     * Removes elements from an array and, if necessary, inserts new elements in their place, returning the deleted elements.
     * @param start The zero-based location in the array from which to start removing elements.
@@ -37,7 +37,7 @@ index c7619ca611a36b4247aa1cb972fc5e55f36037da..0b6090628c9bcc160ed6b4dc50d6e673
     * @returns An array containing the elements that were deleted.
     */
    splice(
-@@ -1753,7 +1758,9 @@ interface Array<T> {
+@@ -1755,7 +1760,9 @@ interface Array<T> {
    /**
     * Removes elements from an array and, if necessary, inserts new elements in their place, returning the deleted elements.
     * @param start The zero-based location in the array from which to start removing elements.

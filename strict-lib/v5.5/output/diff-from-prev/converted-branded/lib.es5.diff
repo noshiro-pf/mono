@@ -1,8 +1,8 @@
 diff --git a/v5.4/output/lib-files-branded/lib.es5.d.ts b/v5.5/output/lib-files-branded/lib.es5.d.ts
-index 111dd8218dd1889ebd080abb94bd1c671cf27a15..5b4a527c2efeeb449c1ac462864ac3c05d28d8a1 100644
+index 4834847b87ad396f75135c17ac5d3dfeb7ce3021..c80e6c9597b3a296a3a003dc0fb22d70a4339074 100644
 --- a/v5.4/output/lib-files-branded/lib.es5.d.ts
 +++ b/v5.5/output/lib-files-branded/lib.es5.d.ts
-@@ -1035,7 +1035,7 @@ interface Date {
+@@ -1037,7 +1037,7 @@ interface Date {
    getMilliseconds(): import('ts-type-forge').MillisecondsEnum;
    /** Gets the milliseconds of a Date object using Universal Coordinated Time (UTC). */
    getUTCMilliseconds(): import('ts-type-forge').MillisecondsEnum;
@@ -11,7 +11,7 @@ index 111dd8218dd1889ebd080abb94bd1c671cf27a15..5b4a527c2efeeb449c1ac462864ac3c0
    getTimezoneOffset(): import('ts-type-forge').SafeInt;
    /**
     * Sets the date and time value in the Date object.
-@@ -6241,12 +6241,43 @@ declare namespace Intl {
+@@ -6243,12 +6243,43 @@ declare namespace Intl {
  
    const Collator: CollatorConstructor;
  
@@ -59,7 +59,7 @@ index 111dd8218dd1889ebd080abb94bd1c671cf27a15..5b4a527c2efeeb449c1ac462864ac3c0
      readonly minimumIntegerDigits?:
        | import('ts-type-forge').UintRangeInclusive<1, 21>
        | undefined;
-@@ -6267,17 +6298,18 @@ declare namespace Intl {
+@@ -6269,17 +6300,18 @@ declare namespace Intl {
    interface ResolvedNumberFormatOptions {
      readonly locale: string;
      readonly numberingSystem: string;
@@ -81,7 +81,7 @@ index 111dd8218dd1889ebd080abb94bd1c671cf27a15..5b4a527c2efeeb449c1ac462864ac3c0
        0,
        100
      >;
-@@ -6289,7 +6321,7 @@ declare namespace Intl {
+@@ -6291,7 +6323,7 @@ declare namespace Intl {
        1,
        21
      >;

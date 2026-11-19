@@ -1,8 +1,8 @@
 diff --git a/v5.8/output/lib-files/lib.es5.d.ts b/v5.9/output/lib-files/lib.es5.d.ts
-index 5a0ed5dbd7f709bf0e666dc3ceb7c689aeed5980..13b43633e7d3ff664d3f36481f0e57555cc38169 100644
+index a04ad1b9c137b444e6328367257ecbfd57473f4d..641180730e0a587db594db2723dadbbfbc07f028 100644
 --- a/v5.8/output/lib-files/lib.es5.d.ts
 +++ b/v5.9/output/lib-files/lib.es5.d.ts
-@@ -1276,6 +1276,7 @@ interface JSON {
+@@ -1278,6 +1278,7 @@ interface JSON {
     * @param text A valid JSON string.
     * @param reviver A function that transforms the results. This function is called for each member of the object.
     * If a member contains nested objects, the nested objects are transformed before the parent object is.
@@ -10,7 +10,7 @@ index 5a0ed5dbd7f709bf0e666dc3ceb7c689aeed5980..13b43633e7d3ff664d3f36481f0e5755
     */
    parse(
      text: string,
-@@ -1286,6 +1287,7 @@ interface JSON {
+@@ -1288,6 +1289,7 @@ interface JSON {
     * @param value A JavaScript value, usually an object or array, to be converted.
     * @param replacer A function that transforms the results.
     * @param space Adds indentation, white space, and line break characters to the return-value JSON text to make it easier to read.
@@ -18,7 +18,7 @@ index 5a0ed5dbd7f709bf0e666dc3ceb7c689aeed5980..13b43633e7d3ff664d3f36481f0e5755
     */
    stringify(
      value: unknown,
-@@ -1297,6 +1299,7 @@ interface JSON {
+@@ -1299,6 +1301,7 @@ interface JSON {
     * @param value A JavaScript value, usually an object or array, to be converted.
     * @param replacer An array of strings and numbers that acts as an approved list for selecting the object properties that will be stringified.
     * @param space Adds indentation, white space, and line break characters to the return-value JSON text to make it easier to read.
@@ -26,7 +26,7 @@ index 5a0ed5dbd7f709bf0e666dc3ceb7c689aeed5980..13b43633e7d3ff664d3f36481f0e5755
     */
    stringify(
      value: unknown,
-@@ -1589,14 +1592,18 @@ interface Array<T> {
+@@ -1591,14 +1594,18 @@ interface Array<T> {
    /**
     * Removes elements from an array and, if necessary, inserts new elements in their place, returning the deleted elements.
     * @param start The zero-based location in the array from which to start removing elements.
