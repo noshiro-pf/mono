@@ -818,7 +818,9 @@ merge as well. `verify-lockfile.yml`'s one job is the same kind of context for
 the same reasons, and does not run on label events at all, so taking `skip-ci`
 off would not bring back a run it had skipped. Running on every pull request
 with a checkout, it is also where a `package.json` or lockfile under
-`experimental/` is refused: every gate skips the diff that adds one.
+`experimental/` is refused, and a pointer into the private repository there (the
+pattern of `check:prose:private-pointers`, by the hook's `--scan` under `node`
+with nothing installed), whatever the diff's labels.
 
 ## `pull_request_target`
 
