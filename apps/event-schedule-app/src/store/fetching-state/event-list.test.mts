@@ -188,7 +188,7 @@ describe(createEventListStore, () => {
 
     signIn('alice');
 
-    const subscription = store.eventList$.subscribe((list) => {
+    const unsubscribe = store.eventList$.subscribe((list) => {
       if (list?.length === 1) {
         throw new Error('A subscriber failed.');
       }
@@ -198,7 +198,7 @@ describe(createEventListStore, () => {
 
     await settle(0);
 
-    subscription.unsubscribe();
+    unsubscribe();
 
     const logged = consoleError.mock.calls
       .flat()
