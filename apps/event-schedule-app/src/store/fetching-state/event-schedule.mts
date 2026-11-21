@@ -1,13 +1,14 @@
 import {
   createEventEmitter,
+  createOwner,
   createState,
   derive,
+  dropInitialValue,
   map,
   merge,
   throttle,
   withCurrentValueFrom,
   type InitializedObservable,
-  type Subscription,
 } from 'synstate';
 import { Result, unknownToString } from 'ts-data-forge';
 import type { Api } from '../../api/index.mjs';
@@ -86,13 +87,19 @@ export const createEventScheduleStore = (
       latest: 0,
     };
 
-    const subscriptions: readonly Subscription[] = [
+    // Every node and subscription `start` makes belongs to one owner, so that
+    // stopping disposes them all, the `merge` and `dropInitialValue` before the
+    // first subscription included.
+    const owner = createOwner();
+
+    owner.run(() => {
       // Read on request (the first is made below), and again whenever the page
       // moves to another event.
       merge([
         fetchEventScheduleThrottled$,
         refetchEventScheduleAfterWrite$,
-        deps.eventId$,
+        // The event it shows when this starts is read by the first request.
+        deps.eventId$.pipe(dropInitialValue()),
       ])
         .pipe(withCurrentValueFrom(deps.eventId$))
         .subscribe(([_, eventId]) => {
@@ -134,14 +141,15 @@ export const createEventScheduleStore = (
                 }),
               });
             });
-        }),
+        });
+
       result$.subscribe((e) => {
         if (e !== undefined && Result.isErr(e)) {
           // TODO: use toast
           console.error('eventScheduleResult', e);
         }
-      }),
-    ] as const;
+      });
+    });
 
     // The first read, asked for as the page's own requests are, so that the
     // throttle drops the one the page makes as it mounts.
@@ -150,9 +158,7 @@ export const createEventScheduleStore = (
     return () => {
       mut_run.stopped = true;
 
-      for (const subscription of subscriptions) {
-        subscription.unsubscribe();
-      }
+      owner.dispose();
     };
   };
 

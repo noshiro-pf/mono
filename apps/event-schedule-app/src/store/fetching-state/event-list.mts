@@ -1,19 +1,18 @@
 import type { EventListItem } from 'event-schedule-app-shared';
 import {
   createEventEmitter,
+  createOwner,
   createState,
   debounce,
   derive,
+  dropInitialValue,
   filter,
   map,
-  mapTo,
   merge,
   throttle,
-  unwrapResultOk,
   withCurrentValueFrom,
   withInitialValue,
   type InitializedObservable,
-  type Subscription,
 } from 'synstate';
 import { Result, isNotUndefined, tp, unknownToString } from 'ts-data-forge';
 import type { StrictPick } from 'ts-type-forge';
@@ -134,7 +133,7 @@ export const createEventListStore = (deps: EventListDeps): EventListFetcher => {
       next,
     undefined,
     // Signing out leaves no list.
-    [signedOutResult$.pipe(mapTo(undefined))],
+    [signedOutResult$.pipe(map(() => undefined, { equals: () => false }))],
   );
 
   const [refreshButtonIsLoading$, setRefreshButtonIsLoading] =
@@ -142,17 +141,19 @@ export const createEventListStore = (deps: EventListDeps): EventListFetcher => {
       (_: boolean, isLoading: boolean) => isLoading,
       false,
       [
-        fetchEventListStarted$.pipe(mapTo(true)),
-        fetchedEventListResult$.pipe(mapTo(false)),
+        fetchEventListStarted$.pipe(map(() => true, { equals: () => false })),
+        fetchedEventListResult$.pipe(map(() => false, { equals: () => false })),
         // Signing out drops the answer to a read still out.
-        signedOutResult$.pipe(mapTo(false)),
+        signedOutResult$.pipe(map(() => false, { equals: () => false })),
       ],
     );
 
   /** Disabled for `throttleMs` after each read the button can ask for. */
   const refreshButtonIsDisabled$ = merge([
-    fetchEventListThrottled$.pipe(mapTo(true)),
-    fetchEventListThrottled$.pipe(debounce(deps.throttleMs)).pipe(mapTo(false)),
+    fetchEventListThrottled$.pipe(map(() => true, { equals: () => false })),
+    fetchEventListThrottled$
+      .pipe(debounce(deps.throttleMs))
+      .pipe(map(() => false, { equals: () => false })),
   ]).pipe(withInitialValue(false));
 
   const readFailed$: InitializedObservable<boolean> = result$.pipe(
@@ -163,7 +164,7 @@ export const createEventListStore = (deps: EventListDeps): EventListFetcher => {
     readonly EventListItem[] | undefined
   > = result$
     .pipe(filter(isNotUndefined))
-    .pipe(unwrapResultOk())
+    .pipe(map((result) => Result.unwrapOk(result)))
     .pipe(withInitialValue(undefined));
 
   const start = (): (() => void) => {
@@ -176,70 +177,83 @@ export const createEventListStore = (deps: EventListDeps): EventListFetcher => {
       latest: EventListRequest | undefined;
     } = { stopped: false, latest: undefined };
 
-    const subscriptions: readonly Subscription[] = [
-      fetchEventListStarted$.subscribe(
-        ([
-          _,
-          _fireAuthUser,
-          filterText,
-          filterOptionState,
-          showAllPastDaysEvent,
-          showOnlyEventSchedulesICreated,
-        ]) => {
-          const request: EventListRequest = {
+    // Every node and subscription `start` makes belongs to one owner, so that
+    // stopping disposes them all, the `dropInitialValue` before the first
+    // subscription included.
+    const owner = createOwner();
+
+    owner.run(() => {
+      // A request made before this start was answered then.
+      fetchEventListStarted$
+        .pipe(dropInitialValue())
+        .subscribe(
+          ([
+            _,
+            _fireAuthUser,
             filterText,
             filterOptionState,
             showAllPastDaysEvent,
             showOnlyEventSchedulesICreated,
-          };
+          ]) => {
+            const request: EventListRequest = {
+              filterText,
+              filterOptionState,
+              showAllPastDaysEvent,
+              showOnlyEventSchedulesICreated,
+            } as const;
 
-          mut_run.latest = request;
+            mut_run.latest = request;
 
-          const answer = (result: NonNullable<EventListResult>): void => {
-            // A read still out when the store stops is dropped, and so is one a
-            // later read has overtaken, which would put back the list of
-            // filters no longer set.
-            if (mut_run.stopped || mut_run.latest !== request) {
-              return;
-            }
-
-            if (Result.isOk(result)) {
-              setListedWith(request);
-            }
-
-            setFetchedEventListResult(result);
-          };
-
-          deps
-            .fetchEventList(request)
-            .then(answer)
-            .catch((error: unknown) => {
-              // The read threw, or a subscriber did while its answer was taken:
-              // logged, and taken as a failed read, so that the page shows it
-              // with a way to read again rather than loading forever.
-              console.error('eventList', error);
-
+            const answer = (result: NonNullable<EventListResult>): void => {
+              // A read still out when the store stops is dropped, and so is one a
+              // later read has overtaken, which would put back the list of
+              // filters no longer set.
               if (mut_run.stopped || mut_run.latest !== request) {
                 return;
               }
 
-              setFetchedEventListResult(
-                Result.err({ type: 'others', message: unknownToString(error) }),
-              );
-            });
-        },
-      ),
+              if (Result.isOk(result)) {
+                setListedWith(request);
+              }
+
+              setFetchedEventListResult(result);
+            };
+
+            deps
+              .fetchEventList(request)
+              .then(answer)
+              .catch((error: unknown) => {
+                // The read threw, or a subscriber did while its answer was
+                // taken: logged, and taken as a failed read, so that the page
+                // shows it with a way to read again rather than loading forever.
+                console.error('eventList', error);
+
+                if (mut_run.stopped || mut_run.latest !== request) {
+                  return;
+                }
+
+                setFetchedEventListResult(
+                  Result.err({
+                    type: 'others',
+                    message: unknownToString(error),
+                  }),
+                );
+              });
+          },
+        );
+
       // Signing out drops the answer to a read still out.
       signedOutResult$.subscribe(() => {
         mut_run.latest = undefined;
-      }),
+      });
+
       result$.subscribe((e) => {
         if (e !== undefined && Result.isErr(e)) {
           // TODO: use toast
           console.error('eventListResult', e);
         }
-      }),
-    ] as const;
+      });
+    });
 
     // The first read, asked for as the page's own requests are, so that the
     // throttle drops the one the page makes as it mounts.
@@ -248,9 +262,7 @@ export const createEventListStore = (deps: EventListDeps): EventListFetcher => {
     return () => {
       mut_run.stopped = true;
 
-      for (const subscription of subscriptions) {
-        subscription.unsubscribe();
-      }
+      owner.dispose();
 
       // The answer to a read still out is dropped, so nothing else would.
       setRefreshButtonIsLoading(false);
