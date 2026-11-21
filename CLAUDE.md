@@ -136,8 +136,9 @@ terminates. `build` and `doc` write untracked output. Consequences:
 - `test` and `fmt` are aliases for `check:test` and `fix:fmt`. Keep them, add
   no more.
 - Root guards live in two globbed namespaces, **chosen by what the guard
-  reads**: `check:prose:*` for documents and document-tool configuration (runs
-  in `style-check.yml`, which needs no build), and `check:root:*` for everything
+  reads**: `check:prose:*` for documents, document-tool configuration and the
+  diff base (runs in `style-check.yml`, the one workflow to set
+  `PROSE_DIFF_BASE`, which needs no build), and `check:root:*` for everything
   else (runs in `code-check.yml`). A new `check:root:*` or `check:prose:*`
   script is in CI with no other wiring. `check:prose` must stay buildless.
 
