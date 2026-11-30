@@ -82,6 +82,41 @@ export const splitOpenSearch = ({
 };
 
 /**
+ * The query string of `split.html` that the "reopen in Split View" item opens:
+ * the tab's page alone, in a split view of one pane, named after the tab's
+ * title — the tab itself, moved into a split view, to be split from there.
+ *
+ * No `ws`, for the reason `splitOpenSearch` gives. `undefined` — open nothing —
+ * when the page is not a web page, which a split view's own tab is not either:
+ * it is in one already.
+ */
+export const reopenSearch = ({
+  pageUrl,
+  tabTitle,
+}: Readonly<{
+  pageUrl: string | undefined;
+  tabTitle: string | undefined;
+}>): string | undefined => {
+  const page = webPageUrlOf(pageUrl);
+
+  if (page === undefined) {
+    return undefined;
+  }
+
+  const params = [
+    [layoutQueryParam, formatLayoutSpec(paneNode(0))],
+    [paneUrlQueryParam, page],
+    ...(tabTitle === undefined || tabTitle === ''
+      ? ([] as const)
+      : ([[workspaceNameQueryParam, tabTitle]] as const)),
+  ] as const;
+
+  const query = new URLSearchParams(params);
+
+  return `?${query.toString()}`;
+};
+
+/**
  * What the worker asks the split view in `tabId` to do when the menu was opened
  * in one of its panes: split that pane — `paneId`, which the pane's frame said
  * it was, or the active pane when it could not — as its `||` and `=` buttons
@@ -126,6 +161,10 @@ export const splitOpenMenuTitle = (
     direction
   ];
 
+/** The "reopen in Split View" item's title, chosen as `splitOpenMenuTitle`'s. */
+export const reopenMenuTitle = (uiLanguage: string): string =>
+  reopenMenuTitles[uiLanguage.toLowerCase().startsWith('ja') ? 'ja' : 'en'];
+
 /**
  * Which way the context menu's "open in a split" items put the second page:
  * beside the first, or below it.
@@ -145,6 +184,11 @@ const menuTitles = {
   'en' | 'ja',
   ReadonlyRecord<SplitDirection, string>
 >;
+
+const reopenMenuTitles = {
+  en: 'Reopen in Split View',
+  ja: 'Split View で開き直す',
+} as const satisfies ReadonlyRecord<'en' | 'ja', string>;
 
 /** "To the right" is the `||` button's split, a row; "below" is `=`'s. */
 const axisOf = (direction: SplitDirection): SplitAxis =>
