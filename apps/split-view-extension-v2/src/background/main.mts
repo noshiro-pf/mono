@@ -13,6 +13,9 @@ import {
   pullRequestOf,
   pullRequestUrlPattern,
   pullRequestWorkspace,
+  reopenMenuItemId,
+  reopenMenuTitle,
+  reopenQuery,
   splitMenuItems,
   splitMenuTitle,
   splitOpenQuery,
@@ -344,6 +347,23 @@ const openPullRequestFromMenu = async (
   );
 };
 
+/** `split.html` with `query` next to `tab`, which is closed unless pinned. */
+const replaceTab = async (
+  query: string,
+  tab: OpenerTab & Readonly<{ id: number }>,
+): Promise<void> => {
+  // Created first, so that a failure leaves the user where they were.
+  await chrome.tabs.create({
+    url: `${splitViewPageUrl()}${query}`,
+    ...besideTab(tab),
+  });
+
+  // A pinned tab stays: the split view cannot take its place in the strip.
+  if (!tab.pinned) {
+    await chrome.tabs.remove(tab.id);
+  }
+};
+
 /**
  * "Open in a split" (spec M2). In a split view, the pane the menu was opened in
  * splits — asked of its frame; a nested frame cannot say, and the page then
@@ -395,19 +415,32 @@ const openInSplit = async (
     tabTitle: tab.title,
   });
 
-  if (query === undefined) {
+  if (query !== undefined) {
+    await replaceTab(query, { ...tab, id: tab.id });
+  }
+};
+
+/**
+ * "Reopen in Split View" (spec M3), from a page's menu or the toolbar button's,
+ * which has no page: the tab's address is used then. The tab's page alone takes
+ * its place, as `openInSplit` has a new split view take it.
+ * Never from incognito, for `openInSplit`'s reason.
+ */
+const reopenInSplitView = async (
+  info: MenuClick,
+  tab: OpenerTab | undefined,
+): Promise<void> => {
+  if (tab?.id === undefined || tab.incognito) {
     return;
   }
 
-  // Created first, so that a failure leaves the user where they were.
-  await chrome.tabs.create({
-    url: `${splitViewPageUrl()}${query}`,
-    ...besideTab(tab),
+  const query = reopenQuery({
+    pageUrl: info.pageUrl ?? tab.url,
+    tabTitle: tab.title,
   });
 
-  // A pinned tab stays: the split view cannot take its place in the strip.
-  if (!tab.pinned) {
-    await chrome.tabs.remove(tab.id);
+  if (query !== undefined) {
+    await replaceTab(query, { ...tab, id: tab.id });
   }
 };
 
@@ -415,6 +448,12 @@ const onMenuClicked = async (
   info: MenuClick,
   tab: OpenerTab | undefined,
 ): Promise<void> => {
+  if (info.menuItemId === reopenMenuItemId) {
+    await reopenInSplitView(info, tab);
+
+    return;
+  }
+
   const direction = splitMenuItems.find(
     (item) => item.id === info.menuItemId,
   )?.direction;
@@ -470,6 +509,18 @@ const createMenus = async (): Promise<void> => {
       targetUrlPatterns: Array.from(webPagePatterns),
     });
   }
+
+  chrome.contextMenus.create({
+    id: reopenMenuItemId,
+    title: reopenMenuTitle(uiLanguage),
+    // The toolbar button's menu reaches the tab whatever is under the pointer.
+    // `page` leaves out a click on a text field; the toolbar has no such limit,
+    // which is accepted: reopening reloads the page whichever way.
+    contexts: ['page', 'action'],
+    // Panes match too, where it opens nothing (spec M3): no pattern leaves them
+    // out.
+    documentUrlPatterns: Array.from(webPagePatterns),
+  });
 };
 
 /**
