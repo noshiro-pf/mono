@@ -442,7 +442,8 @@ import, not adding `ts-type-forge/global` to a tsconfig.
   union of shapes apart by a discriminant property. Failing one, a type guard
   written for the union, such as `(r: A | B): r is B => hasKey(r, 'b')`, is its
   author's claim that no `A` holds an own `b`, and `hasKey` there needs record
-  types; the rule reports `in` too.
+  types; the rule reports `in` too. On a union of `Exact<…>` values, built with
+  `pickExact`, `hasKey` narrows both ways and does tell the shapes apart.
 - `Arr.seq` and similar take an `Int`; cast with `asUint32`.
 - `memoizeFunction` to memoize a function, `fastDeepEqual` for deep equality.
 - In tests, `assert.isTrue(Result.isErr(result))` rather than
