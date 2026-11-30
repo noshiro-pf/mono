@@ -76,6 +76,7 @@ a tab of its own.
 | open one from a link                 | `split.html?layout=r70pp&url=…&url=…` — see [Open from a URL](#open-from-a-url)  |
 | open a GitHub pull request in one    | **⧉ Split view** on its page, with [GitHub View Defaults](#github-pull-requests) |
 | open a link beside this page         | **Open in a split …** in its context menu — see [below](#from-the-context-menu)  |
+| move this tab into a split view      | **Reopen in Split View** in its context menu or the toolbar button's             |
 | switch split views in this tab       | the select at the top left, or `Alt+1` … `Alt+9`                                 |
 | rename, reorder, delete, back up     | **Edit** — with **Export** / **Import** for the whole list as one JSON file      |
 | reopen everything after an update    | the toolbar button, while no split view is open — or **Edit** → **↗ Open all**   |
@@ -188,6 +189,15 @@ text field.
   split view has opened, and is in Chrome's recently closed list like any other;
   a pinned tab is kept. Each one is added to the list of split views, named
   after the tab's title.
+
+**Reopen in Split View** (**Split View で開き直す**) is in the context menu of
+any web page, and in the toolbar button's, where it reaches the tab whatever the
+page is doing with its own right click. It moves the tab into a split view: the
+page alone, in one pane, named after the tab's title and added to the list,
+opened where the tab was and the tab closed as above, a pinned tab kept. Split
+it from there. A tab whose page is not a web page — `chrome://`, say — has
+nothing to put in a pane, and a split view's own tab is one already; neither
+opens anything, though the item is also shown inside a split view's panes.
 
 They do nothing in an incognito window, where the page would be saved in the
 list.

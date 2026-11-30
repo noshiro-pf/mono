@@ -261,6 +261,12 @@ Two things outside the extension depend on it, so they are fixed:
   page and the link (or an empty pane) half and half, named after the tab, opens
   next to the tab, which is closed unless pinned. Nothing happens in incognito.
   The menus are recreated on install, update and startup, serially.
+- **M3.** "Reopen in Split View" (`Split View で開き直す` when Chrome's UI is
+  Japanese) on any web page and on the toolbar button. The tab's page opens
+  alone, in a split view of one pane named after the tab, next to the tab, which
+  is closed unless pinned — as M2 does elsewhere. A tab whose page is not a web
+  page, a split view's own tab (its panes show the item too) and an incognito
+  tab open nothing.
 
 ## 9. GitHub
 
