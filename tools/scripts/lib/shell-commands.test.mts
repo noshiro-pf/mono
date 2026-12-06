@@ -202,9 +202,20 @@ describe('readShellCommands', () => {
   test('a wrapper and its options are not the command it runs', () => {
     for (const script of [
       'env NODE_OPTIONS=--max-old-space-size=8192 pnpm run x',
+      'env -i pnpm run x',
+      'env -a name pnpm run x',
+      'env --argv0 name pnpm run x',
+      'env -aS pnpm run x',
+      'env -iu FOO pnpm run x',
+      'timeout -vs KILL 600 pnpm run x',
+      'env -u S pnpm run x',
+      'env -uS pnpm run x',
+      'env -iuS pnpm run x',
+      'env --unset=S pnpm run x',
       'timeout --signal=KILL 600 pnpm run x',
       'timeout -s KILL 600 pnpm run x',
       'xvfb-run -w 3 pnpm run x',
+      'xvfb-run --server-num 99 pnpm run x',
       'nice -n 10 env CI=1 pnpm run x',
       'exec -a name pnpm run x',
       'time -p pnpm run x',
@@ -237,6 +248,162 @@ describe('readShellCommands', () => {
         'command -v pnpm run x\ncase $x\n\n# c\nin a) pnpm run y;; esac',
       ),
       [['pnpm', 'run', 'y']],
+    );
+  });
+
+  test('`command` with `-v` or `-V` among its options runs nothing', () => {
+    for (const script of [
+      'command -V pnpm run x',
+      'command -pv pnpm run x',
+      'command -p -v pnpm run x',
+      'command -pV pnpm run x',
+    ] as const) {
+      assert.deepStrictEqual(commands(script), []);
+    }
+  });
+
+  test('reads ANSI-C quoting with its escapes, in a word and in a pattern', () => {
+    assert.deepStrictEqual(
+      commands(
+        `${String.raw`echo $'a\'b\n' x`}\npnpm run x # don't\n${String.raw`case $y in $'c\'') pnpm run c;; esac`}`,
+      ),
+      [
+        ['echo', "a'b\n", 'x'],
+        ['pnpm', 'run', 'x'],
+        ['pnpm', 'run', 'c'],
+      ],
+    );
+  });
+
+  test('decodes the single-character ANSI-C escapes, which spell no command', () => {
+    assert.deepStrictEqual(
+      commands(String.raw`tr -d $'\r' && printf $'\e[1m\a\?'`),
+      [
+        ['tr', '-d', '\r'],
+        ['printf', '\u{1B}[1m\u{7}?'],
+      ],
+    );
+  });
+
+  test('decodes octal and hexadecimal ANSI-C escapes', () => {
+    assert.deepStrictEqual(
+      commands(String.raw`$'\x70npm' run x && printf $'\033[1m\x1b'`),
+      [
+        ['pnpm', 'run', 'x'],
+        ['printf', '\u{1B}[1m\u{1B}'],
+      ],
+    );
+  });
+
+  test('skips the body of a heredoc opened on the line `;;` ends', () => {
+    assert.deepStrictEqual(
+      readShellCommands(
+        "case $x in\n a) cat <<'EOF';;\nhello (world)\nEOF\n b) pnpm run b;;\nesac",
+      ),
+      {
+        commands: [['cat'], ['pnpm', 'run', 'b']],
+        assignments: [],
+        problems: [],
+      },
+    );
+  });
+
+  test('a GitHub expression in single quotes is skipped, unless it holds a quote', () => {
+    assert.deepStrictEqual(
+      // eslint-disable-next-line no-template-curly-in-string -- a GitHub Actions expression, not a template.
+      commands("echo '${{ inputs.a }}' $'${{ inputs.b }}' && pnpm run a"),
+      [
+        // eslint-disable-next-line no-template-curly-in-string -- a GitHub Actions expression, not a template.
+        ['echo', '${{ inputs.a }}', '${{ inputs.b }}'],
+        ['pnpm', 'run', 'a'],
+      ],
+    );
+  });
+
+  test("`$$` is one token, so a `'` after it is a plain quote", () => {
+    assert.deepStrictEqual(commands(String.raw`echo $$'a\' && pnpm run x #'`), [
+      ['echo', '$$a\\'],
+      ['pnpm', 'run', 'x'],
+    ]);
+
+    assert.deepStrictEqual(
+      commands(String.raw`case $x in $$'a\') pnpm run a;; esac`),
+      [['pnpm', 'run', 'a']],
+    );
+  });
+
+  test('a GitHub expression after a `$` is still one', () => {
+    assert.deepStrictEqual(
+      // eslint-disable-next-line no-template-curly-in-string -- a GitHub Actions expression, not a template.
+      commands("echo $${{ inputs.a || 'x' }} && pnpm run y"),
+      [
+        // eslint-disable-next-line no-template-curly-in-string -- a GitHub Actions expression, not a template.
+        ['echo', "$${{ inputs.a || 'x' }}"],
+        ['pnpm', 'run', 'y'],
+      ],
+    );
+
+    assert.deepStrictEqual(
+      // eslint-disable-next-line no-template-curly-in-string -- a GitHub Actions expression, not a template.
+      commands("case $x in $${{ fromJSON('(') }}) pnpm run a;; esac"),
+      [['pnpm', 'run', 'a']],
+    );
+  });
+
+  test.each([
+    ["echo '${{ inputs.a'", 'an unterminated `${{`'],
+    ['echo ${{ inputs.a', 'an unterminated `${{`'],
+    ["echo $'abc\\", "an unterminated `$'`"],
+  ] as const)('reports %s as %s', (script, reason) => {
+    assert.include(readShellCommands(script).problems[0], reason);
+  });
+
+  test("`$'` inside double quotes is plain text", () => {
+    assert.deepStrictEqual(commands('echo "user$\'s home"\npnpm run x'), [
+      ['echo', "user$'s home"],
+      ['pnpm', 'run', 'x'],
+    ]);
+  });
+
+  test('a lone `-` ends `env`’s options, as `--` does', () => {
+    assert.deepStrictEqual(commands('env - -S x'), [['-S', 'x']]);
+
+    assert.deepStrictEqual(commands('exec - pnpm run x'), [
+      ['-', 'pnpm', 'run', 'x'],
+    ]);
+  });
+
+  test('`command` alone, or with `-p` alone, runs the command after it', () => {
+    for (const script of [
+      'command pnpm run x',
+      'command -p pnpm run x',
+      'command -- pnpm run x',
+    ] as const) {
+      assert.deepStrictEqual(commands(script), [['pnpm', 'run', 'x']]);
+    }
+  });
+
+  test('a `)` escaped inside double quotes ends no `case` pattern, and `[` is a plain character', () => {
+    assert.deepStrictEqual(
+      commands(dedent`
+        case $x in "a\")") pnpm run quoted;; esac
+        case $x in []]) pnpm run bracket;; esac
+        case $x in ["]"]) pnpm run quoted-bracket;; esac
+        case $x in a[) pnpm run first;; b]) pnpm run second;; esac
+        case $n in $((1 + (2)))) pnpm run arithmetic;; esac
+        case $x in \${{ fromJSON('["a"]')[0] }}) pnpm run expression;; esac
+        case $x in \${y:-)}|\${z:-(}) pnpm run parameter;; esac
+      `),
+      [
+        ['pnpm', 'run', 'quoted'],
+        ['pnpm', 'run', 'bracket'],
+        ['pnpm', 'run', 'quoted-bracket'],
+        ['pnpm', 'run', 'first'],
+        ['pnpm', 'run', 'second'],
+        ['pnpm', 'run', 'arithmetic'],
+        ['pnpm', 'run', 'expression'],
+        ['pnpm', 'run', 'parameter'],
+      ],
     );
   });
 
@@ -327,12 +494,144 @@ describe('readShellCommands', () => {
     // eslint-disable-next-line no-template-curly-in-string -- a shell parameter expansion, not a template.
     ['a substitution inside a parameter expansion', 'echo ${X:-$(pnpm run x)}'],
     ['a `case` clause whose patterns never end', 'case $x in\n a b c'],
+    ['`env -S`, whose string is split into words', 'env -S "pnpm run x"'],
+    ['`env -iS`', 'env -iS "pnpm run x"'],
+    ['`env -S` joined to its string', 'env -S"pnpm run x"'],
+    ['`env --split-string=`', 'env --split-string="pnpm run x"'],
+    ['`env --split-string`', 'env --split-string "pnpm run x"'],
+    ['`env` abbreviating `--split-string`', 'env --sp "pnpm run x"'],
+    ['`case <word>` before a `;`', 'case $x; in a) pnpm run x;; esac'],
+    [
+      'a `case <word>` whose next line starts with another word',
+      'case x\necho hi\npnpm run y',
+    ],
+    [
+      'a substitution in a `case` pattern',
+      'case $x in $(pnpm run x)) echo;; esac',
+    ],
+    [
+      'an unterminated GitHub expression in a pattern',
+      'case $x in ${{ a) pnpm run x;; esac',
+    ],
+    [
+      'a substitution in a parameter expansion in a pattern',
+      // eslint-disable-next-line no-template-curly-in-string -- a shell parameter expansion, not a template.
+      'case $x in ${y:-$(pnpm run x)}) echo;; esac',
+    ],
+    [
+      'an unterminated parameter expansion in a pattern',
+
+      'case $x in ${y) echo;; esac',
+    ],
+    [
+      'an escaped `$` before a `(` in a pattern',
+      String.raw`case $x in \$(a)) pnpm run x;; esac`,
+    ],
+    [
+      'an escaped `@` before a `(` in a pattern',
+      String.raw`case $x in \@(a)) pnpm run x;; esac`,
+    ],
+    [
+      'a backtick substitution in a quoted `case` pattern',
+      'case $x in "`pnpm run x`") echo;; esac',
+    ],
+    ['an unterminated ANSI-C quoted string', "echo $'abc"],
+    [
+      'an ANSI-C escape this does not decode',
+      String.raw`echo $'\u0070npm' run x`,
+    ],
+    [
+      'a NUL in ANSI-C quoting, where bash cuts the string',
+      String.raw`$'pnpm\0junk' run x`,
+    ],
+    ['a non-ASCII byte in ANSI-C quoting', String.raw`$'\777' x`],
+    [
+      'a GitHub expression holding a quote in single quotes',
+      // eslint-disable-next-line no-template-curly-in-string -- a GitHub Actions expression, not a template.
+      "echo '${{ format('a; pnpm run b') }}'",
+    ],
+    [
+      'an expression opened in single quotes and closed past the quote',
+      // eslint-disable-next-line no-template-curly-in-string -- a GitHub Actions expression, not a template.
+      "echo '${{' && pnpm run a && echo '}}'",
+    ],
+    [
+      'a GitHub expression holding a quote in ANSI-C quoting',
+      // eslint-disable-next-line no-template-curly-in-string -- a GitHub Actions expression, not a template.
+      "echo $'${{ format('a;b') }}'",
+    ],
+    [
+      'a GitHub expression holding a quote in a single-quoted pattern',
+      // eslint-disable-next-line no-template-curly-in-string -- a GitHub Actions expression, not a template.
+      "case $x in '${{ fromJSON('(') }}') pnpm run a;; esac",
+    ],
+    [
+      'an unterminated ANSI-C quoted string in a pattern',
+      "case $x in $'a) echo;; esac",
+    ],
+    ['an abbreviated value option of `env`', 'env --un FOO pnpm run x'],
+    [
+      'an abbreviated value option of `timeout`',
+      'timeout --sig KILL 600 pnpm run x',
+    ],
+    [
+      'an abbreviation of several `xvfb-run` options',
+      'xvfb-run --a pnpm run a',
+    ],
+    ['`env -C`, which moves elsewhere', 'env -C libs/a pnpm run x'],
+    ['`env` abbreviating `--chdir`', 'env --ch libs/a pnpm run x'],
+    ['`env -C` in a cluster', 'env -iC libs/a pnpm run x'],
+    [
+      'a `(` opening no extended-glob group in a pattern',
+      'case $x in [(]*) pnpm run x;; esac',
+    ],
+    ['`case <word>` before `&&`', 'case $x && in a) pnpm run x;; esac'],
+    ['`case <word>` before `|`', 'case $x | in a) pnpm run x;; esac'],
+    [
+      '`case <word>` before a `;` after a blank line',
+      'case $x\n\n; in a) pnpm run x;; esac',
+    ],
     [
       'a heredoc whose body would run a substitution',
       'cat <<EOF\n$(pnpm run x)\nEOF',
     ],
   ] as const)('reports %s rather than reading past it', (_, script) => {
     assert.isNotEmpty(readShellCommands(script).problems);
+  });
+
+  test('reports a problem once, on its own line, and reads nothing after it', () => {
+    assert.deepStrictEqual(readShellCommands('env -S x\n'), {
+      commands: [],
+      assignments: [],
+      problems: [
+        'line 1: `env -S` / `--split-string`, whose string this does not split into a command',
+      ],
+    });
+
+    assert.deepStrictEqual(
+      readShellCommands('env -S x (pnpm run y)').commands,
+      [],
+    );
+
+    assert.lengthOf(readShellCommands('case $x;').problems, 1);
+
+    assert.deepStrictEqual(readShellCommands('env \\\n  -S x').problems, [
+      'line 1: `env -S` / `--split-string`, whose string this does not split into a command',
+    ]);
+
+    assert.deepStrictEqual(
+      readShellCommands('echo a\necho b\necho `env -S x`').problems,
+      [
+        'line 3: `env -S` / `--split-string`, whose string this does not split into a command',
+      ],
+    );
+
+    assert.deepStrictEqual(
+      readShellCommands(
+        'case $x in\n  a) pnpm run a ;;\n  "$(x)"|b) pnpm run b ;;\nesac',
+      ).problems,
+      ['line 3: a substitution in a `case` pattern, which this does not read'],
+    );
   });
 
   test('a script it reads whole has no problems', () => {

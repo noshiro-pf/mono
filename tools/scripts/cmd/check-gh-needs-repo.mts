@@ -9,6 +9,7 @@ import {
 } from '../lib/repo-files.mjs';
 import { readShellCommands } from '../lib/shell-commands.mjs';
 import {
+  isPosixShell,
   readCompositeActionSteps,
   readWorkflowJobs,
   type WorkflowStep,
@@ -264,16 +265,6 @@ const runsInCheckout = (step: StepToJudge): boolean =>
     step.workingDirectory.startsWith('~') ||
     step.workingDirectory.split('/').includes('..') ||
     step.workingDirectory.includes('${{')
-  );
-
-/**
- * Whether a `shell` is one whose script the shell reader reads: `bash` or `sh`,
- * by name or by path, with or without a template (`/usr/bin/bash -e {0}`). A
- * step that gives none runs `bash` on a Linux runner.
- */
-const isPosixShell = (shell: string): boolean =>
-  ['bash', 'sh'].includes(
-    path.posix.basename(shell.trim().split(/\s/u, 1)[0] ?? ''),
   );
 
 /**
