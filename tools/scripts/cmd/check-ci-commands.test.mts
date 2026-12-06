@@ -171,6 +171,25 @@ describe('resolveScriptInvocations', () => {
     );
   });
 
+  test('`--dir .` and `--dir ./` are the manifest’s own scripts, as in a workflow', () => {
+    assert.deepStrictEqual(
+      resolveScriptInvocations(
+        'pnpm --dir . run a && pnpm --dir ./ run b && pnpm --dir ./. run c',
+      ),
+      invocations({ local: ['a', 'b', 'c'] }),
+    );
+  });
+
+  test('a run pointed at packages from a `--dir` is a problem, `-w` or not', () => {
+    const read = resolveScriptInvocations(
+      'pnpm --dir ../b -r run x && pnpm --dir ../b --filter c run y && pnpm -w -r --dir ../b run z',
+    );
+
+    assert.deepStrictEqual(read.recursive, []);
+
+    assert.lengthOf(read.problems, 3);
+  });
+
   test('a trailing comment and a quoted `pnpm run` are not runs', () => {
     assert.deepStrictEqual(
       resolveScriptInvocations(
@@ -486,14 +505,12 @@ describe('collectWorkflowCommands', () => {
     ]);
   });
 
-  test('reads a run behind a wrapper, `-w` from anywhere, and `--dir` from the working directory', () => {
+  test('reads a run behind a wrapper, and `--dir` from the working directory', () => {
     const text = dedent`
       jobs:
         a:
           steps:
             - run: env NODE_OPTIONS=--max-old-space-size=8192 pnpm run wrapped
-            - run: pnpm -w run from-root
-              working-directory: apps/x
             - run: pnpm --dir ../y run beside
               working-directory: apps/x
             - run: pnpm -r run everywhere
@@ -502,7 +519,7 @@ describe('collectWorkflowCommands', () => {
 
     const read = collectWorkflowCommands(text);
 
-    assert.deepStrictEqual(read.commands, ['from-root', 'wrapped']);
+    assert.deepStrictEqual(read.commands, ['wrapped']);
 
     assert.deepStrictEqual(read.packageRuns, [
       { scripts: ['beside'], filters: [], directory: 'apps/y' },
@@ -512,36 +529,170 @@ describe('collectWorkflowCommands', () => {
     assert.lengthOf(read.problems, 1);
   });
 
-  test('`-w` with `-r` is a run in packages, and the root may be written `./`', () => {
+  test('`-w` from a working directory other than the root is a problem, `-r` or not', () => {
+    const read = collectWorkflowCommands(dedent`
+      jobs:
+        a:
+          steps:
+            - run: pnpm -w run from-root
+              working-directory: apps/x
+            - run: pnpm -w -r run everywhere
+              working-directory: apps
+    `);
+
+    assert.deepStrictEqual(read.commands, []);
+
+    assert.deepStrictEqual(read.packageRuns, []);
+
+    assert.lengthOf(read.problems, 2);
+  });
+
+  test('a run pointed at packages is judged by where `--dir` moves pnpm', () => {
+    const read = collectWorkflowCommands(dedent`
+      jobs:
+        a:
+          steps:
+            - run: pnpm --dir libs/a -r run away
+            - run: pnpm --dir ../.. -r run back-to-root
+              working-directory: apps/x
+            - run: pnpm --dir . --filter a run dot
+    `);
+
+    assert.deepStrictEqual(read.packageRuns, [
+      { scripts: ['back-to-root'], filters: [], directory: undefined },
+      { scripts: ['dot'], filters: ['a'], directory: undefined },
+    ]);
+
+    assert.lengthOf(read.problems, 1);
+  });
+
+  test('a `..` after an expression is kept as written, for the resolver to report', () => {
+    const read = collectWorkflowCommands(dedent`
+      jobs:
+        a:
+          steps:
+            - run: pnpm --dir .. run up
+              working-directory: \${{ matrix.d }}
+    `);
+
+    assert.deepStrictEqual(read.commands, []);
+
+    assert.deepStrictEqual(read.packageRuns, [
+      // eslint-disable-next-line no-template-curly-in-string -- a GitHub Actions expression, not a template.
+      { scripts: ['up'], filters: [], directory: '${{ matrix.d }}/..' },
+    ]);
+  });
+
+  test('the root may be written `./`, or as the checkout’s expression', () => {
     const text = dedent`
       jobs:
         a:
           steps:
-            - run: pnpm -w -r run everywhere
-              working-directory: apps
             - run: pnpm -r run from-root
               working-directory: ./
             - run: pnpm run at-root
               working-directory: \${{ github.workspace }}
-            - run: pnpm -w --dir libs/a run w-over-dir
+            - run: pnpm -w --dir . run w-with-root-dir
             - run: pnpm --dir ../ run up-to-root
               working-directory: apps/
+            - run: pnpm run at-root-slash
+              working-directory: \${{ github.workspace }}/
     `;
 
     const read = collectWorkflowCommands(text);
 
     assert.deepStrictEqual(read.commands, [
       'at-root',
+      'at-root-slash',
       'up-to-root',
-      'w-over-dir',
+      'w-with-root-dir',
     ]);
 
     assert.deepStrictEqual(read.packageRuns, [
-      { scripts: ['everywhere'], filters: [], directory: undefined },
       { scripts: ['from-root'], filters: [], directory: undefined },
     ]);
 
     assert.deepStrictEqual(read.problems, []);
+  });
+
+  test('`-w` beside `-r` or `--filter` is a problem, since it adds the root to what they select', () => {
+    const read = collectWorkflowCommands(dedent`
+      jobs:
+        a:
+          steps:
+            - run: pnpm -w -r run everywhere
+            - run: pnpm -w --filter a run filtered
+    `);
+
+    assert.deepStrictEqual(read.packageRuns, []);
+
+    assert.lengthOf(read.problems, 2);
+  });
+
+  test('reads a directory under the checkout’s expression from the root, and keeps an absolute one for the resolver', () => {
+    const text = dedent`
+      jobs:
+        a:
+          steps:
+            - run: pnpm run in-apps
+              working-directory: \${{ github.workspace }}/apps/x
+            - run: pnpm --dir \${{ github.workspace }}/libs/a run dir-from-workspace
+              working-directory: apps/x
+            - run: pnpm --dir /abs/libs/a run absolute-dir
+              working-directory: apps/x
+            - run: pnpm --dir libs/a/ run trailing-slash
+    `;
+
+    const read = collectWorkflowCommands(text);
+
+    assert.deepStrictEqual(read.commands, []);
+
+    assert.deepStrictEqual(read.packageRuns, [
+      { scripts: ['in-apps'], filters: [], directory: 'apps/x' },
+      { scripts: ['dir-from-workspace'], filters: [], directory: 'libs/a' },
+      { scripts: ['absolute-dir'], filters: [], directory: '/abs/libs/a' },
+      { scripts: ['trailing-slash'], filters: [], directory: 'libs/a' },
+    ]);
+
+    assert.deepStrictEqual(read.problems, []);
+  });
+
+  test('a relative `--dir` from a working directory may reach a package or the root', () => {
+    const text = dedent`
+      jobs:
+        a:
+          steps:
+            - run: pnpm --dir a run into-package
+              working-directory: libs
+            - run: pnpm --dir ../.. run to-root
+              working-directory: apps/x
+            - run: pnpm --dir ../../.. run above-root
+              working-directory: apps/x
+    `;
+
+    const read = collectWorkflowCommands(text);
+
+    assert.deepStrictEqual(read.commands, ['to-root']);
+
+    assert.deepStrictEqual(read.packageRuns, [
+      { scripts: ['into-package'], filters: [], directory: 'libs/a' },
+      { scripts: ['above-root'], filters: [], directory: '..' },
+    ]);
+  });
+
+  test('`-w` beside a `--dir` other than the root is a problem, not the root’s run', () => {
+    const read = collectWorkflowCommands(dedent`
+      jobs:
+        a:
+          steps:
+            - run: pnpm -w --dir libs/a run w-over-dir
+    `);
+
+    assert.deepStrictEqual(read.commands, []);
+
+    assert.deepStrictEqual(read.packageRuns, []);
+
+    assert.lengthOf(read.problems, 1);
   });
 
   test('reads a matrix value handed on through a variable', () => {
@@ -810,6 +961,80 @@ describe('buildCoverageGraph', () => {
     );
   });
 
+  test('`pnpm -w --dir` reaches the root’s script from the root or the manifest’s own directory, and is a problem from elsewhere', () => {
+    const graph = buildCoverageGraph([
+      rootManifest({ 'check:md': 'markdownlint .' }),
+      packageManifest('libs/a', {
+        'check:up': 'pnpm -w --dir ../.. run check:md',
+        'check:own': 'pnpm -w --dir ../a run check:md',
+        'check:away': 'pnpm -w --dir ../b run check:md',
+      }),
+      packageManifest('libs/b', {}),
+    ]);
+
+    assert.deepStrictEqual(
+      Array.from(graph.edges.get('libs/a:check:up') ?? []),
+      ['.:check:md'],
+    );
+
+    assert.deepStrictEqual(
+      Array.from(graph.edges.get('libs/a:check:own') ?? []),
+      ['.:check:md'],
+    );
+
+    assert.strictEqual(graph.edges.get('libs/a:check:away'), undefined);
+
+    assert.lengthOf(graph.problems, 1);
+  });
+
+  test('a path selector in a package’s script is a problem; `-r` and a name selector are read', () => {
+    const graph = buildCoverageGraph([
+      rootManifest({}),
+      packageManifest('libs/a', {
+        'check:all': 'pnpm -r run check:x',
+        'check:path': 'pnpm --filter ./sub run check:x',
+        'check:name': 'pnpm --filter b run check:x',
+      }),
+      packageManifest('libs/b', { 'check:x': 'tsc' }),
+    ]);
+
+    assert.deepStrictEqual(
+      Array.from(graph.edges.get('libs/a:check:name') ?? []),
+      ['libs/b:check:x'],
+    );
+
+    assert.deepStrictEqual(
+      Array.from(graph.edges.get('libs/a:check:all') ?? []),
+      ['libs/b:check:x'],
+    );
+
+    assert.strictEqual(graph.edges.get('libs/a:check:path'), undefined);
+
+    assert.lengthOf(graph.problems, 1);
+  });
+
+  test('a `--dir` a variable or an absolute path gives says so, not that it is no member', () => {
+    const graph = buildCoverageGraph([
+      packageManifest('libs/a', {
+        x: 'pnpm --dir $OUT run y && pnpm --dir /abs run z',
+      }),
+    ]);
+
+    assert.lengthOf(graph.problems, 2);
+
+    assert.include(graph.problems[0], 'a variable');
+
+    assert.include(graph.problems[1], 'absolute');
+  });
+
+  test('`-w` beside `-r` or `--filter` in a script is a problem', () => {
+    assert.lengthOf(
+      resolveScriptInvocations('pnpm -w -r run a && pnpm -w --filter b run c')
+        .problems,
+      2,
+    );
+  });
+
   test('a scoped selector falls back to no other scope', () => {
     const graph = buildCoverageGraph([
       rootManifest({
@@ -829,6 +1054,20 @@ describe('buildCoverageGraph', () => {
     const graph = buildCoverageGraph([
       packageManifest('apps/app', {
         'check:e2e': 'pnpm --dir ../functions run build && playwright test',
+      }),
+      packageManifest('apps/functions', { build: 'tsx build.mts' }),
+    ]);
+
+    assert.deepStrictEqual(
+      Array.from(graph.edges.get('apps/app:check:e2e') ?? []),
+      ['apps/functions:build'],
+    );
+  });
+
+  test('a `pnpm --dir` written with a trailing slash reaches the package too', () => {
+    const graph = buildCoverageGraph([
+      packageManifest('apps/app', {
+        'check:e2e': 'pnpm --dir ../functions/ run build',
       }),
       packageManifest('apps/functions', { build: 'tsx build.mts' }),
     ]);
@@ -1075,6 +1314,27 @@ describe('resolvePackageRuns', () => {
     );
   });
 
+  test('a directory written with a trailing slash names the member', () => {
+    assert.deepStrictEqual(
+      resolvePackageRuns(
+        [{ scripts: ['gen:x'], filters: [], directory: 'libs/a/' }],
+        manifests,
+      ),
+      { commands: ['libs/a:gen:x'], problems: [] },
+    );
+  });
+
+  test('an absolute directory is a problem that says so', () => {
+    const { problems } = resolvePackageRuns(
+      [{ scripts: ['gen:x'], filters: [], directory: '/abs/libs/a' }],
+      manifests,
+    );
+
+    assert.lengthOf(problems, 1);
+
+    assert.include(problems[0], 'absolute');
+  });
+
   test('a run that reaches no package defining the script is a problem', () => {
     assert.lengthOf(
       resolvePackageRuns(
@@ -1087,10 +1347,23 @@ describe('resolvePackageRuns', () => {
             directory: 'apps/${{ matrix.app }}',
           },
           { scripts: ['gen:x'], filters: ['...a'], directory: undefined },
+          { scripts: ['gen:x'], filters: ['a'], directory: 'libs/a' },
+          {
+            scripts: ['gen:x'],
+            filters: [],
+            // eslint-disable-next-line no-template-curly-in-string -- a GitHub Actions expression, not a template.
+            directory: '${{ matrix.d }}/../libs/a',
+          },
+          {
+            scripts: ['gen:x'],
+            filters: ['./libs/x/../a'],
+            directory: undefined,
+          },
+          { scripts: ['gen:x'], filters: ['!../libs/a'], directory: undefined },
         ],
         manifests,
       ).problems,
-      3,
+      7,
     );
   });
 });

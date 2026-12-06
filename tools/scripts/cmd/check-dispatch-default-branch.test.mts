@@ -33,6 +33,77 @@ describe(findPullRequestJobsOnAnyRef, () => {
     );
   });
 
+  test('a step the shell reader cannot read is an error, not a `gh pr create` left unseen', () => {
+    const found = findPullRequestJobsOnAnyRef(dedent`
+      on:
+        workflow_dispatch:
+      jobs:
+        update:
+          steps:
+            - run: env -C repo gh pr create --fill
+    `);
+
+    assert.isTrue(Result.isErr(found));
+  });
+
+  test('a script in another language is an error when it names `gh`, and passes otherwise', () => {
+    assert.deepStrictEqual(
+      onAnyRef(dedent`
+        on:
+          workflow_dispatch:
+        jobs:
+          report:
+            steps:
+              - shell: pwsh
+                run: Write-Host "one\`ttwo"
+              - shell: pwsh
+                run: git push origin gh-pages
+      `),
+      [],
+    );
+
+    const found = findPullRequestJobsOnAnyRef(dedent`
+      on:
+        workflow_dispatch:
+      jobs:
+        open:
+          steps:
+            - shell: pwsh
+              run: gh "pr" "create" --fill
+    `);
+
+    assert.isTrue(Result.isErr(found));
+  });
+
+  test('a command is `gh` by its base name', () => {
+    assert.deepStrictEqual(
+      onAnyRef(dedent`
+        on:
+          workflow_dispatch:
+        jobs:
+          open:
+            steps:
+              - run: /usr/bin/gh pr create --fill
+      `),
+      ['open'],
+    );
+  });
+
+  test('reads no step of a job gated to the default branch, which may open one anyway', () => {
+    assert.deepStrictEqual(
+      onAnyRef(dedent`
+        on:
+          workflow_dispatch:
+        jobs:
+          update:
+            if: \${{ ${DEFAULT_BRANCH_CONDITION} }}
+            steps:
+              - run: env -C repo gh pr create --fill
+      `),
+      [],
+    );
+  });
+
   test('accepts the job gated to the default branch, however the `if:` is folded', () => {
     assert.deepStrictEqual(
       onAnyRef(dedent`

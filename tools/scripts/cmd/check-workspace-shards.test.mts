@@ -236,6 +236,16 @@ describe('findUnreadRuns', () => {
     ]);
   });
 
+  test('reports what the shell reader cannot read, which would hide a shard after it', () => {
+    assert.lengthOf(
+      findUnreadRuns(
+        { 'x:unread': 'env -S x && pnpm run --filter=a check:test' },
+        packageScripts,
+      ),
+      1,
+    );
+  });
+
   test('reports a filtered run of a script no package defines', () => {
     expect(
       findUnreadRuns(
@@ -252,6 +262,17 @@ describe('findUnreadRuns', () => {
 });
 
 describe('findStaleNotShards', () => {
+  test('names what the shell reader cannot read, rather than asking for the entry to go', () => {
+    const messages = findStaleNotShards(
+      { 'x:held': 'env -C tools true && pnpm run --filter=a check:test' },
+      { 'x:held': 'a reason' },
+    );
+
+    assert.lengthOf(messages, 1);
+
+    assert.include(messages[0], '`env -C`');
+  });
+
   test('reports an entry whose script is gone or has no filtered run', () => {
     expect(
       findStaleNotShards(

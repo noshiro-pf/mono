@@ -85,9 +85,22 @@ export const findDocOnlyGenerators = ({
     ),
   );
 
-  const docOnly = Array.from(reach(['doc'])).filter(
-    (name) => !generators.has(name),
+  const fromDoc = reach(['doc']);
+
+  // The shell reader stops at what it cannot read, and a script or a file run
+  // after it would go unseen.
+  const unread = Arr.uniq([...fromDoc, ...generators]).flatMap((name) =>
+    readShellCommands(scripts[name] ?? '').problems.map(
+      (problem) =>
+        `${packageDir}: \`${name}\`: ${problem}; write it in a form the shell reader reads, so that what it runs is judged.`,
+    ),
   );
+
+  if (Arr.isNonEmpty(unread)) {
+    return unread;
+  }
+
+  const docOnly = Array.from(fromDoc).filter((name) => !generators.has(name));
 
   const namedGenerators = docOnly
     .filter((name) => name.startsWith('gen:'))

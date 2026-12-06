@@ -18,6 +18,7 @@ import {
 import * as t from 'ts-fortress';
 import { isDirectlyExecuted } from 'ts-repo-utils';
 import type { ReadonlyRecord, StrictPick } from 'ts-type-forge';
+import { CI_JOB_COMMAND } from '../../lib/ci-job-options.mjs';
 import {
   listWorkflowFiles,
   readRepositoryFile,
@@ -553,10 +554,12 @@ const PULL_REQUEST_EVENT = 'pull_request';
 /**
  * A matrix key run as the job's command: `pnpm run ${{ matrix.<key> }}`, or
  * handed to `z:ci-job` as `--command ${{ matrix.<key> }}`. Its `--build` is
- * what runs first, not what the check reruns.
+ * what runs first, not what the check reruns. The option is matched by any name
+ * and kept only when it is `CI_JOB_COMMAND`, so that renaming the option in
+ * `ci-job-options.mts` renames it here.
  */
 const MATRIX_COMMAND =
-  /(?:pnpm run|--command) \$\{\{ *matrix\.(?<key>[\w-]+) *\}\}/gu;
+  /(?:pnpm run|--(?<option>[\w-]+)) \$\{\{ *matrix\.(?<key>[\w-]+) *\}\}/gu;
 
 const MATRIX_PROPERTY = /^\$\{\{ *matrix\.(?<key>[\w-]+) *\}\}$/u;
 
@@ -707,7 +710,14 @@ const collectJobContexts = (
           .filter((line) => !line.trimStart().startsWith('#'))
           .join('\n')
           .matchAll(MATRIX_COMMAND),
-      ).flatMap((matched) => matched.groups?.['key'] ?? []),
+      ).flatMap((matched) => {
+        const option = matched.groups?.['option'];
+
+        // Only `z:ci-job`'s own option hands the key on as the command.
+        return option === undefined || `--${option}` === CI_JOB_COMMAND
+          ? (matched.groups?.['key'] ?? [])
+          : [];
+      }),
     ),
   );
 
@@ -715,7 +725,7 @@ const collectJobContexts = (
     return job.matrix === undefined
       ? Result.ok([])
       : Result.err(
-          `job \`${job.name}\` has a matrix but runs none of its properties as \`pnpm run \${{ matrix.<key> }}\` or \`--command \${{ matrix.<key> }}\`.`,
+          `job \`${job.name}\` has a matrix but runs none of its properties as \`pnpm run \${{ matrix.<key> }}\` or \`${CI_JOB_COMMAND} \${{ matrix.<key> }}\`.`,
         );
   }
 

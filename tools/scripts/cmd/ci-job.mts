@@ -3,6 +3,13 @@ import * as util from 'node:util';
 import { Arr, asPositiveUint32, Result, unknownToString } from 'ts-data-forge';
 import { isDirectlyExecuted } from 'ts-repo-utils';
 import { describeFailure, runInherited } from '../lib/child-process.mjs';
+import {
+  CI_JOB,
+  CI_JOB_BUILD,
+  CI_JOB_BUILD_OPTION,
+  CI_JOB_COMMAND,
+  CI_JOB_COMMAND_OPTION,
+} from '../lib/ci-job-options.mjs';
 import { plural } from '../lib/plural.mjs';
 import {
   diffSnapshots,
@@ -362,7 +369,7 @@ const DIFF_ARGS = [
 const DIFFERENCES_FOUND = 1;
 
 const USAGE =
-  'Usage: pnpm run z:ci-job [--build <root script>] --command <root script>';
+  `Usage: pnpm run ${CI_JOB} [${CI_JOB_BUILD} <root script>] ${CI_JOB_COMMAND} <root script>` as const;
 
 /**
  * Runs each `git diff` in turn, its output going straight to the log, and
@@ -476,21 +483,23 @@ if (isDirectlyExecuted(import.meta.url)) {
   const exitCode = await (async (): Promise<number> => {
     const { values } = util.parseArgs({
       options: {
-        command: { type: 'string' },
-        build: { type: 'string' },
+        [CI_JOB_COMMAND_OPTION]: { type: 'string' },
+        [CI_JOB_BUILD_OPTION]: { type: 'string' },
       },
       strict: true,
     });
 
-    if (values.command === undefined || values.command.startsWith('-')) {
+    const command = values[CI_JOB_COMMAND_OPTION];
+
+    if (command === undefined || command.startsWith('-')) {
       console.error(USAGE);
 
       return 2;
     }
 
     const outcome = await runJob({
-      command: values.command,
-      build: values.build,
+      command,
+      build: values[CI_JOB_BUILD_OPTION],
       // A CI checkout starts clean; a local tree need not.
       requireCleanStart: process.env['GITHUB_ACTIONS'] === 'true',
     });
@@ -518,7 +527,7 @@ if (isDirectlyExecuted(import.meta.url)) {
       return 1;
     }
 
-    console.info(`\n✅ ${values.command} passed and changed nothing.`);
+    console.info(`\n✅ ${command} passed and changed nothing.`);
 
     return 0;
   })().catch((error: unknown) => {
