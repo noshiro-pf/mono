@@ -22,6 +22,24 @@ describe('parsePatterns', () => {
               other='not a pattern'
   `;
 
+  test('a step the shell reader cannot read is an error, not assignments left out', () => {
+    const patterns = parsePatterns(
+      dedent`
+        jobs:
+          notify:
+            steps:
+              - run: |
+                  env -S 'x y'
+                  worker_re='^a'
+      `,
+      ['worker_re'],
+    );
+
+    assert.isTrue(Result.isErr(patterns));
+
+    assert.include(Result.unwrapErr(patterns), 'job "notify", step 1:');
+  });
+
   test('expands the variables a pattern names', () => {
     const patterns = parsePatterns(workflowFile, ['worker_re']);
 

@@ -1,4 +1,4 @@
-// cspell:ignore esac nohup
+// cspell:ignore esac nohup xauth
 import { Arr, hasKey } from 'ts-data-forge';
 
 /**
@@ -20,9 +20,15 @@ import { Arr, hasKey } from 'ts-data-forge';
  * word holds `$NAME` as written, and a substitution reads `$(…)`.
  *
  * **What it cannot read is reported, never read past**: an unterminated quote,
- * substitution or heredoc, and a heredoc that would run a substitution in its
- * body. A loop's head (`for x in …`, `case …`) is no command; what runs inside
- * it is.
+ * substitution or heredoc, a heredoc that would run a substitution in its body,
+ * a substitution in a `case` pattern, a `case <word>` its `in` does not follow,
+ * a `(` in a pattern that bash rejects, and `env -S` / `-C`, which split a
+ * string into the command or run it elsewhere. A loop's head (`for x in …`,
+ * `case …`) is no command; what runs inside it is.
+ *
+ * A problem ends the reading, so `commands` then holds only what came before
+ * it: a caller that reads `commands` alone and drops `problems` misses the rest
+ * without a word.
  */
 export const readShellCommands = (script: string): ShellReading => {
   const { commands, assignments, problems } = readShellScript(script);
@@ -74,6 +80,73 @@ export type ShellAssignment = Readonly<{
   before: number;
 }>;
 
+const ENV_VALUE_OPTIONS: ReadonlySet<string> = new Set<string>([
+  '-u',
+  '--unset',
+  '-C',
+  '--chdir',
+  '-S',
+  '-a',
+  '--argv0',
+]);
+
+/**
+ * The characters before a `(` in a `case` pattern that make it open a group:
+ * an extended glob's (`@(a|b)`) or an arithmetic expansion's (`$((…))`).
+ */
+const GROUP_OPENERS: ReadonlySet<string> = new Set<string>([
+  '$',
+  '@',
+  '?',
+  '*',
+  '+',
+  '!',
+]);
+
+/** The escapes of `$'…'` this decodes. */
+const ANSI_C_ESCAPES: ReadonlyMap<string, string> = new Map<string, string>([
+  ['a', '\u{7}'],
+  ['b', '\b'],
+  ['e', '\u{1B}'],
+  ['E', '\u{1B}'],
+  ['f', '\f'],
+  ['n', '\n'],
+  ['r', '\r'],
+  ['t', '\t'],
+  ['v', '\v'],
+  ['?', '?'],
+  ['\\', '\\'],
+  ["'", "'"],
+  ['"', '"'],
+]);
+
+const QUOTED_EXPRESSION =
+  "a GitHub expression that holds a `'` inside single quotes, which this does not read";
+
+/** An octal (`\033`) or hexadecimal (`\x1b`) escape in `$'…'`, past its `\`. */
+const NUMERIC_ESCAPE = /^(?:(?<octal>[0-7]{1,3})|x(?<hex>[\da-fA-F]{1,2}))/u;
+
+/** An option cluster of `command`'s that holds `-v` or `-V`. */
+const LOOKUP = /^-[pvV]*[vV][pvV]*$/u;
+
+/** The options of `env`'s that keep its command from being read, by letter. */
+const ENV_UNREAD: ReadonlyMap<string, string> = new Map<string, string>([
+  [
+    'S',
+    '`env -S` / `--split-string`, whose string this does not split into a command',
+  ],
+  [
+    'C',
+    '`env -C` / `--chdir`, which runs the command in a directory this does not read',
+  ],
+]);
+
+/** The long names of {@link ENV_UNREAD}'s options. */
+const ENV_UNREAD_LONG = [
+  ['--split-string', 'S'],
+  ['--chdir', 'C'],
+] as const;
+
 type ListReading = ShellScriptReading & Readonly<{ end: number }>;
 
 type Heredoc = Readonly<{
@@ -84,27 +157,124 @@ type Heredoc = Readonly<{
   quoted: boolean;
 }>;
 
-/** The index past a wrapper's options from `from`, each value taken along. */
-const pastOptions = (
+/**
+ * A wrapper's options from `from`, each value taken along, up to the first word
+ * that is no option or past a `--`: the options themselves, values left out,
+ * and the index after them.
+ */
+const readOptions = (
   words: readonly string[],
   from: number,
-  valueOptions: ReadonlySet<string>,
-): number => {
+  isValueOption: (option: string) => boolean,
+  /** `env`: a lone `-` (an empty environment) ends the options too. */
+  endsAtDash: boolean,
+): Readonly<{ options: readonly string[]; end: number }> => {
+  const mut_options: string[] = [];
+
   const mut_cursor = { at: from };
 
   while ((words[mut_cursor.at] ?? '').startsWith('-')) {
-    mut_cursor.at += valueOptions.has(words[mut_cursor.at] ?? '') ? 2 : 1;
+    const word = words[mut_cursor.at] ?? '';
+
+    if (word === '--' || (endsAtDash && word === '-')) {
+      return { options: mut_options, end: mut_cursor.at + 1 };
+    }
+
+    // Any other wrapper takes a lone `-` as its first operand.
+    if (word === '-') {
+      return { options: mut_options, end: mut_cursor.at };
+    }
+
+    mut_options.push(word);
+
+    mut_cursor.at += isValueOption(word) ? 2 : 1;
   }
 
-  return mut_cursor.at;
+  return { options: mut_options, end: mut_cursor.at };
 };
+
+/**
+ * Whether a wrapper's option takes the next word as its value, by the options
+ * in `valueOptions` that do: one of them last in a cluster of short options
+ * (`env -iu NAME`), or a long one written whole with no `=`. An abbreviated
+ * long one is {@link abbreviatesValueOption}'s.
+ */
+const takesValue = (
+  option: string,
+  valueOptions: ReadonlySet<string>,
+): boolean => {
+  if (option.startsWith('--')) {
+    return valueOptions.has(option);
+  }
+
+  const letters = Array.from(option.slice(1));
+
+  const valueAt = letters.findIndex((letter) => valueOptions.has(`-${letter}`));
+
+  return valueAt !== -1 && valueAt === letters.length - 1;
+};
+
+/** {@link unreadEnvOption} of one option. */
+const unreadEnvLetter = (option: string): string | undefined => {
+  if (option.startsWith('--')) {
+    const name = option.split('=', 1)[0] ?? option;
+
+    const long = ENV_UNREAD_LONG.find(
+      ([full]) => name.length >= 3 && full.startsWith(name),
+    );
+
+    return long === undefined ? undefined : ENV_UNREAD.get(long[1]);
+  }
+
+  const letters = Array.from(option.slice(1));
+
+  // The first letter that takes a value takes the rest of the cluster (`-aS`
+  // names argv0 `S`).
+  const valueAt = letters.findIndex(
+    (letter) => ENV_UNREAD.has(letter) || ENV_VALUE_OPTIONS.has(`-${letter}`),
+  );
+
+  return ENV_UNREAD.get(letters[valueAt] ?? '');
+};
+
+/**
+ * Whether a long option abbreviates one of `valueOptions` without being it
+ * (`timeout --sig KILL`). GNU getopt takes the abbreviation of an option when
+ * it is unambiguous among all the wrapper's options, which this does not list,
+ * so whether it takes the next word is not read.
+ */
+const abbreviatesValueOption = (
+  option: string,
+  valueOptions: ReadonlySet<string>,
+): boolean =>
+  option.startsWith('--') &&
+  option.length >= 3 &&
+  !option.includes('=') &&
+  !valueOptions.has(option) &&
+  Array.from(valueOptions).some(
+    (name) => name.startsWith('--') && name.startsWith(option),
+  );
+
+/**
+ * What keeps `env`'s options from being read, if anything: `-S` /
+ * `--split-string`, which splits a string into the command and its words by
+ * rules of its own, and `-C` / `--chdir`, which runs the command in another
+ * directory than the step's. Each is found in a cluster (`-iS`) up to a letter
+ * whose value is the rest (`-uS` takes `S` out of the environment), and as any
+ * abbreviation GNU `env` takes for its long name.
+ */
+const unreadEnvOption = (options: readonly string[]): string | undefined =>
+  options.map(unreadEnvLetter).find((unread) => unread !== undefined);
 
 /**
  * Where the command proper starts among a command's words: past the reserved
  * words and assignments before it, and past a wrapper that runs it
- * (`env FOO=1`, `timeout 600`, `xvfb-run -a`) with the wrapper's options.
+ * (`env FOO=1`, `timeout 600`, `xvfb-run -a`) with the wrapper's options; with
+ * what keeps it from being read, when a wrapper's options do.
  */
-const commandStart = (words: readonly string[]): number => {
+const scanCommand = (
+  words: readonly string[],
+): Readonly<{ start: number; problem: string | undefined }> => {
   const mut_cursor = { at: 0 };
 
   while (mut_cursor.at < words.length) {
@@ -116,30 +286,51 @@ const commandStart = (words: readonly string[]): number => {
       continue;
     }
 
-    // `command -v` / `-V` look a name up and run nothing.
-    if (
-      word === 'command' &&
-      LOOKUP_OPTIONS.has(words[mut_cursor.at + 1] ?? '')
-    ) {
-      return words.length;
-    }
-
     const valueOptions = WRAPPERS.get(word);
 
     if (valueOptions === undefined) {
-      return mut_cursor.at;
+      return { start: mut_cursor.at, problem: undefined };
     }
 
-    mut_cursor.at += 1;
+    const { options, end } = readOptions(
+      words,
+      mut_cursor.at + 1,
+      (option) => takesValue(option, valueOptions),
+      word === 'env',
+    );
 
-    mut_cursor.at = pastOptions(words, mut_cursor.at, valueOptions);
+    // `command -v` / `-V`, alone or among its options (`-pv`), look a name up
+    // and run nothing.
+    if (word === 'command' && options.some((option) => LOOKUP.test(option))) {
+      return { start: words.length, problem: undefined };
+    }
+
+    const unread = word === 'env' ? unreadEnvOption(options) : undefined;
+
+    if (unread !== undefined) {
+      return { start: words.length, problem: unread };
+    }
+
+    const abbreviated = options.find((option) =>
+      abbreviatesValueOption(option, valueOptions),
+    );
+
+    if (abbreviated !== undefined) {
+      return {
+        start: words.length,
+        problem: `\`${word} ${abbreviated}\`, an abbreviated option whose value this does not read; write the option whole`,
+      };
+    }
 
     // `timeout` takes its duration before the command.
-    mut_cursor.at += word === 'timeout' ? 1 : 0;
+    mut_cursor.at = end + (word === 'timeout' ? 1 : 0);
   }
 
-  return mut_cursor.at;
+  return { start: mut_cursor.at, problem: undefined };
 };
+
+const commandStart = (words: readonly string[]): number =>
+  scanCommand(words).start;
 
 /**
  * A command's words less what is not the command: the assignments and reserved
@@ -259,43 +450,45 @@ const arithmeticEnd = (
 };
 
 /**
- * The index of the `)` that ends a `case` clause's patterns: outside quotes,
- * not escaped, and not closing a group of the pattern's own (`@(a|b)`).
+ * The `$'…'` escape past the `\` at `from`: its text and length; or a problem,
+ * for one other than {@link ANSI_C_ESCAPES}' and an octal or hexadecimal one
+ * ({@link NUMERIC_ESCAPE}) of a character from 1 to 127. Bash decodes those to
+ * bytes and cuts the string at a NUL, which this does not follow; nor does it
+ * decode `\u0041` or `\cA`.
  */
-const patternsEnd = (
+const decodeEscape = (
   chars: readonly string[],
   from: number,
-): number | undefined => {
-  const mut_state = { quote: '', depth: 0, escaped: false };
-
-  for (const index of indicesFrom(chars, from)) {
-    if (mut_state.escaped) {
-      mut_state.escaped = false;
-
-      continue;
-    }
-
-    const character = chars[index] ?? '';
-
-    if (mut_state.quote !== '') {
-      mut_state.quote = character === mut_state.quote ? '' : mut_state.quote;
-
-      continue;
-    }
-
-    if (character === ')' && mut_state.depth === 0) {
-      return index;
-    }
-
-    mut_state.escaped = character === '\\';
-
-    mut_state.quote = character === "'" || character === '"' ? character : '';
-
-    mut_state.depth += character === '(' ? 1 : character === ')' ? -1 : 0;
+): Readonly<{ text: string; length: number }> | string => {
+  if (from >= chars.length) {
+    return "an unterminated `$'`";
   }
 
-  return undefined;
+  const numeric = NUMERIC_ESCAPE.exec(chars.slice(from, from + 3).join(''));
+
+  if (numeric !== null) {
+    const { octal, hex } = numeric.groups ?? {};
+
+    const code =
+      hex === undefined
+        ? Number.parseInt(octal ?? '0', 8)
+        : Number.parseInt(hex, 16);
+
+    return 1 <= code && code <= 127
+      ? { text: String.fromCodePoint(code), length: numeric[0].length }
+      : "an escape in `$'…'` of a NUL or a non-ASCII byte, which this does not decode";
+  }
+
+  const decoded = ANSI_C_ESCAPES.get(chars[from] ?? '');
+
+  return decoded === undefined
+    ? "an escape in `$'…'` this does not decode"
+    : { text: decoded, length: 1 };
 };
+
+/** A GitHub expression's `${{` at `at`. */
+const isExpressionAt = (chars: readonly string[], at: number): boolean =>
+  chars[at] === '$' && chars[at + 1] === '{' && chars[at + 2] === '{';
 
 /** The index after the `}}` closing a GitHub expression. */
 const expressionEnd = (
@@ -311,6 +504,80 @@ const expressionEnd = (
   return undefined;
 };
 
+/**
+ * Why the GitHub expression whose `${{` is at `at`, inside single quotes, is
+ * not read; `undefined` when it is read, or when no expression starts there.
+ * Actions replaces it before the shell runs, so a `'` in it does not close the
+ * quotes, though the shell's reading says it does; and in a package's script,
+ * where `${{` means nothing, it does. This tells neither apart, so the reader
+ * stops there ({@link QUOTED_EXPRESSION}).
+ */
+const quotedExpressionProblem = (
+  chars: readonly string[],
+  at: number,
+): string | undefined => {
+  if (!isExpressionAt(chars, at)) {
+    return undefined;
+  }
+
+  const end = expressionEnd(chars, at + 3);
+
+  return end === undefined
+    ? 'an unterminated `${{`'
+    : chars.slice(at, end).includes("'")
+      ? QUOTED_EXPRESSION
+      : undefined;
+};
+
+/**
+ * An ANSI-C quoted string from after its `$'`: its text and the index after its
+ * closing `'`; or a problem, for one that never closes or holds an escape
+ * {@link decodeEscape} does not decode, or a GitHub expression that holds a `'`
+ * ({@link QUOTED_EXPRESSION}).
+ */
+const ansiCQuoted = (
+  chars: readonly string[],
+  from: number,
+): Readonly<{ text: string; end: number }> | string => {
+  const mut_text: string[] = [];
+
+  const mut_cursor = { at: from };
+
+  while (mut_cursor.at < chars.length) {
+    const character = chars[mut_cursor.at] ?? '';
+
+    if (character === "'") {
+      return { text: mut_text.join(''), end: mut_cursor.at + 1 };
+    }
+
+    const expressionProblem = quotedExpressionProblem(chars, mut_cursor.at);
+
+    if (expressionProblem !== undefined) {
+      return expressionProblem;
+    }
+
+    if (character === '\\') {
+      const decoded = decodeEscape(chars, mut_cursor.at + 1);
+
+      if (typeof decoded === 'string') {
+        return decoded;
+      }
+
+      mut_text.push(decoded.text);
+
+      mut_cursor.at += 1 + decoded.length;
+
+      continue;
+    }
+
+    mut_text.push(character);
+
+    mut_cursor.at += 1;
+  }
+
+  return "an unterminated `$'`";
+};
+
 /** The index after the `}` closing a parameter expansion. */
 const braceEnd = (
   chars: readonly string[],
@@ -319,6 +586,164 @@ const braceEnd = (
   const close = balancedClose(chars, from, '{', '}');
 
   return close === undefined ? undefined : close + 1;
+};
+
+/**
+ * The index of the `)` that ends a `case` clause's patterns: outside quotes (a
+ * backslash escapes inside double quotes too), not escaped, and not closing an
+ * extended-glob group or arithmetic of the pattern's own (`@(a|b)`,
+ * `$((1 + 1))`); or a problem. A substitution there runs a command this does
+ * not read out of the pattern, so it is a problem.
+ *
+ * Any other unquoted `(` is one bash rejects, in a bracket expression too
+ * (`[(]`): its parser takes `(` and `)` there as tokens, as it does `)` in
+ * `[)]`, which ends the pattern as it does here.
+ */
+const patternsEnd = (
+  chars: readonly string[],
+  from: number,
+): number | string => {
+  const mut_state = {
+    quote: '',
+    depth: 0,
+    escaped: false,
+    skipTo: -1,
+    /** The character before is an unescaped, unquoted {@link GROUP_OPENERS}. */
+    afterOpener: false,
+  };
+
+  for (const index of indicesFrom(chars, from)) {
+    if (index < mut_state.skipTo) {
+      continue;
+    }
+
+    const afterOpener = mut_state.afterOpener;
+
+    mut_state.afterOpener = false;
+
+    if (mut_state.escaped) {
+      mut_state.escaped = false;
+
+      continue;
+    }
+
+    const character = chars[index] ?? '';
+
+    // Actions replaces a GitHub expression before the shell reads the line.
+    if (isExpressionAt(chars, index)) {
+      const end = expressionEnd(chars, index + 3);
+
+      if (end === undefined) {
+        return 'an unterminated `${{` in a `case` pattern';
+      }
+
+      const expressionProblem =
+        mut_state.quote === "'"
+          ? quotedExpressionProblem(chars, index)
+          : undefined;
+
+      if (expressionProblem !== undefined) {
+        return `in a \`case\` pattern, ${expressionProblem}`;
+      }
+
+      mut_state.skipTo = end;
+
+      continue;
+    }
+
+    // `$$` is one token, so a `'` after it is no `$'`; a GitHub expression
+    // after a `$` is still one.
+    if (
+      character === '$' &&
+      mut_state.quote !== "'" &&
+      chars[index + 1] === '$' &&
+      !isExpressionAt(chars, index + 1)
+    ) {
+      mut_state.skipTo = index + 2;
+
+      continue;
+    }
+
+    // A parameter expansion is one part of the word, a `(` or `)` in it too.
+    if (
+      character === '$' &&
+      mut_state.quote !== "'" &&
+      chars[index + 1] === '{'
+    ) {
+      const end = braceEnd(chars, index + 2);
+
+      if (end === undefined) {
+        return 'an unterminated `${` in a `case` pattern';
+      }
+
+      if (RUNS_SUBSTITUTION.test(chars.slice(index, end).join(''))) {
+        return 'a substitution in a `case` pattern, which this does not read';
+      }
+
+      mut_state.skipTo = end;
+
+      continue;
+    }
+
+    if (
+      character === '$' &&
+      mut_state.quote === '' &&
+      chars[index + 1] === "'"
+    ) {
+      const quoted = ansiCQuoted(chars, index + 2);
+
+      if (typeof quoted === 'string') {
+        return `in a \`case\` pattern, ${quoted}`;
+      }
+
+      mut_state.skipTo = quoted.end;
+
+      continue;
+    }
+
+    // A command a pattern runs is not read out of it.
+    if (
+      mut_state.quote !== "'" &&
+      (character === '`' ||
+        (character === '$' &&
+          chars[index + 1] === '(' &&
+          chars[index + 2] !== '('))
+    ) {
+      return 'a substitution in a `case` pattern, which this does not read';
+    }
+
+    if (mut_state.quote !== '') {
+      mut_state.escaped = mut_state.quote === '"' && character === '\\';
+
+      mut_state.quote = character === mut_state.quote ? '' : mut_state.quote;
+
+      continue;
+    }
+
+    // Inside a group or a substitution (`$(…)`, `$((…))`) a `(` is the shell's
+    // own.
+    if (!afterOpener && character === '(' && mut_state.depth === 0) {
+      return 'a `(` in a `case` pattern that opens no extended-glob group, which bash rejects';
+    }
+
+    if (character === ')' && mut_state.depth === 0) {
+      return index;
+    }
+
+    mut_state.escaped = character === '\\';
+
+    mut_state.quote = character === "'" || character === '"' ? character : '';
+
+    mut_state.depth += character === '(' ? 1 : character === ')' ? -1 : 0;
+
+    // `$` opens a group only as arithmetic's `$((`, a substitution's `$(`
+    // having been reported above.
+    mut_state.afterOpener =
+      GROUP_OPENERS.has(character) &&
+      (character !== '$' || chars[index + 2] === '(');
+  }
+
+  return 'a `case` clause whose patterns never end in `)`';
 };
 
 /**
@@ -360,12 +785,14 @@ const heredocEnd = (
 /**
  * The commands from `start` on, to the end, or to the `)` that closes the
  * substitution or subshell `opening` (`$(`, `(`) began; `end` is the index
- * after what was read. A problem ends the reading.
+ * after what was read. A problem ends the reading, and names its line counted
+ * from `firstLine`, the line `chars` starts on in the script.
  */
 const readList = (
   chars: readonly string[],
   start: number,
   opening: string | undefined,
+  firstLine = 1,
 ): ListReading => {
   const mut_commands: (readonly string[])[] = [];
 
@@ -391,6 +818,10 @@ const readList = (
     skipNextWord: false,
     /** A `case <word>` ended its line, its `in` on the next one. */
     caseAwaitsIn: false,
+    /** Where the command being read starts, for the line of its problem. */
+    commandAt: start,
+    /** Where the `case <word>` that {@link caseAwaitsIn} waits on starts. */
+    caseAt: start,
   };
 
   const stopped = (): ListReading =>
@@ -401,13 +832,19 @@ const readList = (
       end: chars.length,
     }) as const;
 
+  const lineAt = (at: number): number => lineOf(chars, at) + firstLine - 1;
+
   const problem = (at: number, what: string): ListReading => {
-    mut_problems.push(`line ${lineOf(chars, at)}: ${what}`);
+    mut_problems.push(`line ${lineAt(at)}: ${what}`);
 
     return stopped();
   };
 
   const append = (text: string): void => {
+    if (!mut_state.inWord && Arr.isEmpty(mut_words)) {
+      mut_state.commandAt = mut_state.at;
+    }
+
     mut_word.push(text);
 
     mut_state.inWord = true;
@@ -439,6 +876,12 @@ const readList = (
 
         return;
       }
+
+      mut_problems.push(
+        `line ${lineAt(mut_state.caseAt)}: a \`case <word>\` whose \`in\` does not follow it, with only newlines between`,
+      );
+
+      return;
     }
 
     // `esac` where a command would start closes the innermost `case`.
@@ -471,7 +914,11 @@ const readList = (
     mut_cases.push('patterns');
   };
 
-  const endCommand = (): void => {
+  /**
+   * Ends the command being read, at a newline when `atNewline`. What keeps it
+   * from being read is a problem, which ends the reading at the next character.
+   */
+  const endCommand = (atNewline: boolean): void => {
     endWord();
 
     mut_state.skipNextWord = false;
@@ -483,6 +930,30 @@ const readList = (
 
       mut_state.caseAwaitsIn =
         head[0] === 'case' && Arr.isFixedLengthArray(2, head);
+
+      mut_state.caseAt = mut_state.commandAt;
+    }
+
+    // Only newlines may come between `case <word>` and its `in`; bash rejects
+    // anything else there.
+    if (!atNewline && mut_state.caseAwaitsIn) {
+      mut_problems.push(
+        `line ${lineAt(mut_state.caseAt)}: a \`case <word>\` whose \`in\` does not follow it, with only newlines between`,
+      );
+
+      mut_words = [];
+
+      return;
+    }
+
+    const { problem: unread } = scanCommand(mut_words);
+
+    if (unread !== undefined) {
+      mut_problems.push(`line ${lineAt(mut_state.commandAt)}: ${unread}`);
+
+      mut_words = [];
+
+      return;
     }
 
     const command = commandWords(mut_words);
@@ -504,7 +975,7 @@ const readList = (
 
   /** Reads a nested list up to its `)`; the index after it, or a problem. */
   const nested = (from: number, what: string): number | ListReading => {
-    const inner = readList(chars, from, what);
+    const inner = readList(chars, from, what, firstLine);
 
     mut_commands.push(...inner.commands);
 
@@ -519,8 +990,15 @@ const readList = (
    */
   const readDollar = (
     at: number,
+    inDoubleQuotes: boolean,
   ): Readonly<{ text: string; end: number }> | ListReading => {
     const next = chars[at + 1];
+
+    // `$$` is one token, so a `'` after it is no `$'`; a GitHub expression
+    // after a `$` is still one.
+    if (next === '$' && !isExpressionAt(chars, at + 1)) {
+      return { text: '$$', end: at + 2 };
+    }
 
     if (next === '(' && chars[at + 2] === '(') {
       const end = arithmeticEnd(chars, at + 3);
@@ -543,7 +1021,12 @@ const readList = (
           : braceEnd(chars, at + 2);
 
       if (end === undefined) {
-        return problem(at, 'an unterminated `${`');
+        return problem(
+          at,
+          chars[at + 2] === '{'
+            ? 'an unterminated `${{`'
+            : 'an unterminated `${`',
+        );
       }
 
       const text = chars.slice(at, end).join('');
@@ -558,7 +1041,15 @@ const readList = (
         : { text, end };
     }
 
-    return { text: '$', end: at + 1 };
+    // Inside double quotes `$'` is plain text.
+    if (next !== "'" || inDoubleQuotes) {
+      return { text: '$', end: at + 1 };
+    }
+
+    // `$'…'` takes the escapes a plain `'` does not (`$'a\'b'`).
+    const quoted = ansiCQuoted(chars, at + 2);
+
+    return typeof quoted === 'string' ? problem(at, quoted) : quoted;
   };
 
   /** A backtick substitution from after its opening `` ` ``. */
@@ -571,7 +1062,12 @@ const readList = (
       const character = chars[mut_cursor.at] ?? '';
 
       if (character === '`') {
-        const inner = readList(Array.from(mut_inner.join('')), 0, undefined);
+        const inner = readList(
+          Array.from(mut_inner.join('')),
+          0,
+          undefined,
+          lineAt(from),
+        );
 
         mut_commands.push(...inner.commands);
 
@@ -623,7 +1119,7 @@ const readList = (
       }
 
       if (character === '$') {
-        const expansion = readDollar(mut_cursor.at);
+        const expansion = readDollar(mut_cursor.at, true);
 
         if (hasKey(expansion, 'commands')) {
           return expansion;
@@ -757,6 +1253,18 @@ const readList = (
     return mut_cursor.at;
   };
 
+  /** The index past the blank, newline or comment at `at` between clauses. */
+  const pastCaseSpace = (at: number): number | ListReading => {
+    if (chars[at] === '#') {
+      const lineEnd = indexOfFrom(chars, '\n', at);
+
+      return lineEnd === -1 ? chars.length : lineEnd;
+    }
+
+    // A heredoc opened on the line `;;` ends has its body here.
+    return chars[at] === '\n' ? skipHeredocs(at + 1) : at + 1;
+  };
+
   /**
    * A `case` clause's patterns from `at`, up to and past their `)`, or the
    * `esac` that ends the statement; the index after them.
@@ -769,13 +1277,13 @@ const readList = (
       CASE_SPACE.has(chars[mut_cursor.at] ?? '') ||
       chars[mut_cursor.at] === '#'
     ) {
-      if (chars[mut_cursor.at] === '#') {
-        const lineEnd = indexOfFrom(chars, '\n', mut_cursor.at);
+      const next = pastCaseSpace(mut_cursor.at);
 
-        mut_cursor.at = lineEnd === -1 ? chars.length : lineEnd;
-      } else {
-        mut_cursor.at += 1;
+      if (typeof next !== 'number') {
+        return next;
       }
+
+      mut_cursor.at = next;
     }
 
     const rest = chars.slice(mut_cursor.at, mut_cursor.at + 5).join('');
@@ -792,8 +1300,8 @@ const readList = (
       chars[mut_cursor.at] === '(' ? mut_cursor.at + 1 : mut_cursor.at,
     );
 
-    if (end === undefined) {
-      return problem(at, 'a `case` clause whose patterns never end in `)`');
+    if (typeof end === 'string') {
+      return problem(mut_cursor.at, end);
     }
 
     mut_cases[mut_cases.length - 1] = 'commands';
@@ -802,6 +1310,10 @@ const readList = (
   };
 
   while (mut_state.at < chars.length) {
+    if (Arr.isNonEmpty(mut_problems)) {
+      return stopped();
+    }
+
     const at = mut_state.at;
 
     const character = chars[at] ?? '';
@@ -823,7 +1335,7 @@ const readList = (
     }
 
     if (opening !== undefined && character === ')') {
-      endCommand();
+      endCommand(false);
 
       return {
         commands: mut_commands,
@@ -850,6 +1362,15 @@ const readList = (
 
       if (close === -1) {
         return problem(at, "an unterminated `'`");
+      }
+
+      const expressionProblem = chars
+        .slice(at + 1, close)
+        .map((_, offset) => quotedExpressionProblem(chars, at + 1 + offset))
+        .find((found) => found !== undefined);
+
+      if (expressionProblem !== undefined) {
+        return problem(at, expressionProblem);
       }
 
       append(chars.slice(at + 1, close).join(''));
@@ -889,7 +1410,7 @@ const readList = (
     }
 
     if (character === '$') {
-      const expansion = readDollar(at);
+      const expansion = readDollar(at, false);
 
       if (hasKey(expansion, 'commands')) {
         return expansion;
@@ -919,7 +1440,11 @@ const readList = (
     }
 
     if (character === '\n') {
-      endCommand();
+      endCommand(true);
+
+      if (Arr.isNonEmpty(mut_problems)) {
+        return stopped();
+      }
 
       const end = skipHeredocs(at + 1);
 
@@ -933,7 +1458,7 @@ const readList = (
     }
 
     if (character === ';') {
-      endCommand();
+      endCommand(false);
 
       // `;;`, `;&` and `;;&` end a `case` clause's commands.
       const clauseEnd =
@@ -955,7 +1480,7 @@ const readList = (
         continue;
       }
 
-      endCommand();
+      endCommand(false);
 
       mut_state.at += next === '&' ? 2 : 1;
 
@@ -963,7 +1488,7 @@ const readList = (
     }
 
     if (character === '|') {
-      endCommand();
+      endCommand(false);
 
       mut_state.at += next === '|' || next === '&' ? 2 : 1;
 
@@ -1003,7 +1528,11 @@ const readList = (
     }
 
     if (character === '(') {
-      endCommand();
+      endCommand(false);
+
+      if (Arr.isNonEmpty(mut_problems)) {
+        return stopped();
+      }
 
       const end = nested(at + 1, '`(`');
 
@@ -1017,7 +1546,7 @@ const readList = (
     }
 
     if (character === ')') {
-      endCommand();
+      endCommand(false);
 
       mut_state.at += 1;
 
@@ -1029,11 +1558,19 @@ const readList = (
     mut_state.at += 1;
   }
 
+  if (Arr.isNonEmpty(mut_problems)) {
+    return stopped();
+  }
+
   if (opening !== undefined) {
     return problem(start, `an unterminated ${opening}`);
   }
 
-  endCommand();
+  endCommand(false);
+
+  if (Arr.isNonEmpty(mut_problems)) {
+    return stopped();
+  }
 
   return Arr.isNonEmpty(mut_heredocs)
     ? problem(chars.length, 'a heredoc with no body')
@@ -1107,22 +1644,41 @@ const LEADING_RESERVED: ReadonlySet<string> = new Set<string>([
 /**
  * The commands that run the command after their own words, each with its
  * options that take the next word as their value.
+ *
+ * A wrapper is known by its bare name, so one named by path (`/usr/bin/env`) or
+ * behind another (`sudo env`) is read as the command it is, as is one that runs
+ * a string (`bash -c`, `eval`): what runs inside it is neither read nor
+ * reported.
  */
 const WRAPPERS: ReadonlyMap<string, ReadonlySet<string>> = new Map<
   string,
   ReadonlySet<string>
 >([
-  ['env', new Set<string>(['-u', '--unset', '-C', '--chdir', '-S'])],
+  ['env', ENV_VALUE_OPTIONS],
   ['timeout', new Set<string>(['-s', '--signal', '-k', '--kill-after'])],
-  ['xvfb-run', new Set<string>(['-n', '-w', '-e', '-f', '-p', '-s'])],
+  [
+    'xvfb-run',
+    new Set<string>([
+      '-n',
+      '--server-num',
+      '-w',
+      '--wait',
+      '-e',
+      '--error-file',
+      '-f',
+      '--auth-file',
+      '-p',
+      '--xauth-protocol',
+      '-s',
+      '--server-args',
+    ]),
+  ],
   ['nice', new Set<string>(['-n', '--adjustment'])],
   ['time', new Set<string>(['-o', '--output', '-f', '--format'])],
   ['exec', new Set<string>(['-a'])],
   ['nohup', new Set<string>()],
   ['command', new Set<string>()],
 ]);
-
-const LOOKUP_OPTIONS: ReadonlySet<string> = new Set<string>(['-v', '-V']);
 
 const CLOSING_RESERVED: ReadonlySet<string> = new Set<string>([
   'fi',

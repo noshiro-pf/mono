@@ -14,7 +14,7 @@ import {
   readShellScript,
   type ShellAssignment,
 } from '../lib/shell-commands.mjs';
-import { readWorkflowJobs } from '../lib/workflow-jobs.mjs';
+import { isPosixShell, readWorkflowJobs } from '../lib/workflow-jobs.mjs';
 
 /**
  * Fails when a path pattern in `restart-unblock-prs.yml` and what its command
@@ -163,15 +163,24 @@ export const parsePatterns = (
 
   const mut_sources = new Map<string, string>();
 
-  for (const { steps } of jobs.value) {
-    for (const { run } of steps) {
-      if (run === undefined) {
+  for (const { name, steps } of jobs.value) {
+    for (const [index, { run, shell }] of steps.entries()) {
+      // A script in another language assigns nothing the shell reader reads.
+      if (run === undefined || (shell !== undefined && !isPosixShell(shell))) {
         continue;
       }
 
-      const { values, unresolved } = expandAssignments(
-        readShellScript(run).assignments,
-      );
+      const reading = readShellScript(run);
+
+      // The reader stops at what it cannot read, and an assignment after it
+      // would go unseen.
+      if (Arr.isNonEmpty(reading.problems)) {
+        return Result.err(
+          `job "${name}", step ${index + 1}: ${reading.problems.join('; ')}. Write the step in a form the shell reader reads.`,
+        );
+      }
+
+      const { values, unresolved } = expandAssignments(reading.assignments);
 
       for (const variable of variables) {
         const unknownName = unresolved.get(variable);
