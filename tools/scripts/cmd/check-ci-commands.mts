@@ -144,6 +144,22 @@ export const buildCoverageGraph = (
 
       const recursive = invocations.recursive.flatMap(
         ({ pattern, filters }) => {
+          // pnpm resolves a path selector (`./x`) from the manifest's
+          // directory, and this from the root; `-r` and a name selector pick
+          // the same members from anywhere in the workspace.
+          if (
+            directory !== ROOT_DIRECTORY &&
+            filters.some((selector) =>
+              PATH_SELECTOR.test(selector.replace(/^!/u, '')),
+            )
+          ) {
+            mut_problems.push(
+              `${from}: a path selector read from ${directory}, which this reads from the root alone`,
+            );
+
+            return [];
+          }
+
           const selected = selectMembers(filters, members);
 
           if (Result.isErr(selected)) {
@@ -162,10 +178,34 @@ export const buildCoverageGraph = (
 
       // `pnpm --dir <path>`, relative to the manifest whose script runs it.
       const pointed = invocations.pointed.flatMap(
-        ({ pattern, directory: target, fromRoot }) => {
-          const resolved = path.posix.normalize(
-            fromRoot === true ? target : path.posix.join(directory, target),
-          );
+        ({ pattern, directory: target, workspaceRoot }) => {
+          const movedTo = repoDirectory(target, directory);
+
+          const unread = unreadDirectory(target, movedTo);
+
+          if (unread !== undefined) {
+            mut_problems.push(`${from}: ${unread}`);
+
+            return [];
+          }
+
+          // `-w` runs the root of the workspace holding where pnpm moved to:
+          // this one's from the manifest's own directory or the root; from
+          // anywhere else it may be a nested workspace's, which this does not
+          // tell apart.
+          if (
+            workspaceRoot === true &&
+            movedTo !== directory &&
+            movedTo !== ROOT_DIRECTORY
+          ) {
+            mut_problems.push(
+              `${from}: ${workspaceRootBesideDirectory(movedTo)}`,
+            );
+
+            return [];
+          }
+
+          const resolved = workspaceRoot === true ? ROOT_DIRECTORY : movedTo;
 
           const member = members.find(
             (candidate) => candidate.directory === resolved,
@@ -264,6 +304,8 @@ export const resolveScriptInvocations = (body: string): ScriptInvocations => {
 
   const mut_pointed: PointedInvocation[] = [];
 
+  const mut_problems: string[] = Array.from(reading.problems);
+
   for (const words of reading.commands) {
     const run = readPnpmRun(words);
 
@@ -272,17 +314,45 @@ export const resolveScriptInvocations = (body: string): ScriptInvocations => {
         continue;
       }
 
+      const pointedAtPackages = run.recursive || Arr.isNonEmpty(run.filters);
+
+      // `-w` adds the root to what `-r` or a filter selects (the root alone for
+      // `-r`), which this does not read.
+      if (pointedAtPackages && run.workspaceRoot) {
+        mut_problems.push(WORKSPACE_ROOT_BESIDE_PACKAGES);
+
+        continue;
+      }
+
+      // pnpm resolves a path selector from the directory `--dir` moves to, and
+      // that directory may be in a nested workspace, whose packages `-r` then
+      // picks; this resolves them from the manifest's workspace.
+      if (
+        pointedAtPackages &&
+        run.directory !== undefined &&
+        !isRootDirectory(run.directory)
+      ) {
+        mut_problems.push(
+          `a run pointed at packages from \`--dir ${run.directory}\`, which this does not read`,
+        );
+
+        continue;
+      }
+
       // A filter runs the script in the packages it selects, `--recursive` or
       // not.
-      if (run.recursive || Arr.isNonEmpty(run.filters)) {
+      if (pointedAtPackages) {
         mut_recursive.push({ pattern: run.script, filters: run.filters });
       } else if (run.workspaceRoot) {
         mut_pointed.push({
           pattern: run.script,
-          directory: '.',
-          fromRoot: true,
+          directory: run.directory ?? ROOT_DIRECTORY,
+          workspaceRoot: true,
         });
-      } else if (run.directory !== undefined && run.directory !== '.') {
+      } else if (
+        run.directory !== undefined &&
+        !isRootDirectory(run.directory)
+      ) {
         mut_pointed.push({ pattern: run.script, directory: run.directory });
       } else {
         mut_local.push(run.script);
@@ -298,7 +368,7 @@ export const resolveScriptInvocations = (body: string): ScriptInvocations => {
     local: mut_local,
     recursive: mut_recursive,
     pointed: mut_pointed,
-    problems: reading.problems,
+    problems: mut_problems,
   };
 };
 
@@ -474,8 +544,11 @@ export type PointedInvocation = Readonly<{
   pattern: string;
   /** `--dir` / `-C`, as written. */
   directory: string;
-  /** `-w`: the directory is the root's, not the manifest's. */
-  fromRoot?: boolean;
+  /**
+   * `-w`: the run is the root's of the workspace holding `directory`, which is
+   * read from the manifest's directory as without it.
+   */
+  workspaceRoot?: boolean;
 }>;
 
 export type RecursiveInvocation = Readonly<{
@@ -551,7 +624,14 @@ const CI_JOB_SCRIPT_OPTIONS: ReadonlySet<string> = new Set<string>([
   CI_JOB_BUILD,
 ]);
 
-const WORKSPACE_EXPRESSION = /^\$\{\{\s*github\.workspace\s*\}\}\/?$/u;
+const WORKSPACE_ROOT_BESIDE_PACKAGES =
+  '`-w` beside `-r` or `--filter`, which adds the root to the packages they select (the root alone for `-r`), which this does not read';
+
+/** A `--filter` selector pnpm reads as a path: `.`, `..`, `./x`, `../x`. */
+const PATH_SELECTOR = /^\.\.?(?:\/|$)/u;
+
+/** `${{ github.workspace }}` starting a path, where the checkout is. */
+const WORKSPACE_PREFIX = /^\$\{\{\s*github\.workspace\s*\}\}(?=\/|$)/u;
 
 /** `node-version:` pins a version; `node-version-file:` reads `volta.node`. */
 const PINNED_NODE_VERSION = /^ *node-version: /mu;
@@ -775,41 +855,54 @@ export const collectWorkflowCommands = (
           Result.isOk(result) ? result.value : [],
         );
 
-        // `-w` runs from the workspace root wherever the step is.
-        const base =
-          run.workspaceRoot || isRootDirectory(step.workingDirectory)
+        const workingDirectory =
+          step.workingDirectory === undefined ||
+          isRootDirectory(step.workingDirectory)
             ? undefined
-            : step.workingDirectory;
+            : repoDirectory(step.workingDirectory, undefined);
 
-        // pnpm resolves a path selector, and picks `-r`'s packages, from the
-        // working directory; this resolves them from the root.
-        if (
-          base !== undefined &&
-          (run.recursive || Arr.isNonEmpty(run.filters))
-        ) {
+        const movedTo =
+          run.directory === undefined
+            ? (workingDirectory ?? ROOT_DIRECTORY)
+            : repoDirectory(run.directory, workingDirectory);
+
+        // pnpm moves to `--dir` from the working directory, and `-w` then runs
+        // the root of the workspace holding where it moved to: this workspace's
+        // root, or a nested workspace's (verify-npm-packages makes some), which
+        // this does not tell apart from the root. A manifest's script may use
+        // `-w` from its own directory, which is this workspace's by being a
+        // member; a step's directory is any path in the checkout, which this
+        // does not look up among the members.
+        if (movedTo !== ROOT_DIRECTORY && run.workspaceRoot) {
           mut_problems.push(
-            `${where}: a run pointed at packages from the working directory \`${base}\`, which this does not read`,
+            `${where}: ${workspaceRootBesideDirectory(movedTo)}`,
           );
 
           continue;
         }
 
-        // `-w` overrides `--dir` too.
-        const directory =
-          run.workspaceRoot || run.directory === undefined
-            ? base
-            : base === undefined
-              ? run.directory
-              : path.posix.join(base, run.directory);
-
-        if (
-          run.recursive ||
-          Arr.isNonEmpty(run.filters) ||
-          !isRootDirectory(directory)
-        ) {
-          mut_packageRuns.push({ scripts, filters: run.filters, directory });
-        } else {
+        if (run.recursive || Arr.isNonEmpty(run.filters)) {
+          // pnpm resolves a path selector from the directory it moved to, and
+          // that directory may be in a nested workspace, whose packages `-r`
+          // then picks; this resolves them from the root. `-w` adds the root to
+          // what they select, which this does not read.
+          if (run.workspaceRoot) {
+            mut_problems.push(`${where}: ${WORKSPACE_ROOT_BESIDE_PACKAGES}`);
+          } else if (movedTo === ROOT_DIRECTORY) {
+            mut_packageRuns.push({
+              scripts,
+              filters: run.filters,
+              directory: undefined,
+            });
+          } else {
+            mut_problems.push(
+              `${where}: a run pointed at packages from \`${movedTo}\`, which this does not read`,
+            );
+          }
+        } else if (movedTo === ROOT_DIRECTORY) {
           mut_commands.push(...scripts);
+        } else {
+          mut_packageRuns.push({ scripts, filters: [], directory: movedTo });
         }
       }
     }
@@ -851,20 +944,7 @@ export const resolvePackageRuns = (
     const selected =
       directory === undefined
         ? selectMembers(filters, members)
-        : Arr.isNonEmpty(filters)
-          ? Result.err(
-              `\`--dir ${directory}\` beside \`--filter\`, which this does not read`,
-            )
-          : directory.includes('$')
-            ? Result.err(
-                `a directory an expression or a variable gives (\`${directory}\`)`,
-              )
-            : Result.ok(
-                members.filter(
-                  (member) =>
-                    member.directory === path.posix.normalize(directory),
-                ),
-              );
+        : membersAt(directory, filters, members);
 
     if (Result.isErr(selected)) {
       mut_problems.push(selected.value);
@@ -1078,7 +1158,13 @@ const selectMembers = <
   filters: readonly string[],
   members: readonly M[],
 ): Result<readonly M[], string> => {
-  const unread = filters.filter((selector) => UNREAD_SELECTOR.test(selector));
+  // A path selector climbing with `..` is not normalized here.
+  const unread = filters.filter(
+    (selector) =>
+      UNREAD_SELECTOR.test(selector) ||
+      (PATH_SELECTOR.test(selector.replace(/^!/u, '')) &&
+        selector.replace(/^!/u, '').split('/').includes('..')),
+  );
 
   if (Arr.isNonEmpty(unread)) {
     return Result.err(
@@ -1097,7 +1183,7 @@ const selectMembers = <
       );
     }
 
-    if (selector.startsWith('.')) {
+    if (PATH_SELECTOR.test(selector)) {
       return new Set<M>(
         packages.filter(({ directory }) =>
           matchesPathGlob(
@@ -1150,6 +1236,73 @@ const selectMembers = <
   );
 };
 
+/**
+ * A directory a run names (`working-directory`, `--dir`), from the repository
+ * root: one that `${{ github.workspace }}` starts is under the checkout; an
+ * absolute one is kept, for {@link resolvePackageRuns} to report; any other is
+ * joined to `base`, the directory it is read from (the root when undefined).
+ * Normalized, with no trailing slash, unless an expression or a variable is in
+ * it.
+ */
+const repoDirectory = (directory: string, base: string | undefined): string => {
+  const underWorkspace = directory.replace(WORKSPACE_PREFIX, '.');
+
+  const joined =
+    base === undefined ||
+    underWorkspace !== directory ||
+    path.posix.isAbsolute(directory)
+      ? underWorkspace
+      : (`${base}/${directory}` as const);
+
+  // A `..` after an expression or a variable leaves where it is unknown, so the
+  // path is kept as written, for `membersAt` to report.
+  if (joined.includes('$')) {
+    return joined;
+  }
+
+  const normalized = path.posix.normalize(joined);
+
+  return normalized.length > 1 ? normalized.replace(/\/$/u, '') : normalized;
+};
+
+/**
+ * Why a `--dir` resolved to `resolved` names no directory this can look up, or
+ * `undefined` when it does.
+ */
+const unreadDirectory = (
+  directory: string,
+  resolved: string,
+): string | undefined =>
+  resolved.includes('$')
+    ? (`a directory an expression or a variable gives (\`${directory}\`)` as const)
+    : path.posix.isAbsolute(resolved)
+      ? (`an absolute directory (\`${directory}\`), which this does not read from the repository root` as const)
+      : undefined;
+
+/**
+ * The member a run's `--dir` (or working directory) names, as one at most; an
+ * error for a directory this cannot resolve against the manifests.
+ */
+const membersAt = <M extends Readonly<{ directory: string }>>(
+  directory: string,
+  filters: readonly string[],
+  members: readonly M[],
+): Result<readonly M[], string> => {
+  if (Arr.isNonEmpty(filters)) {
+    return Result.err(
+      `\`--dir ${directory}\` beside \`--filter\`, which this does not read`,
+    );
+  }
+
+  const resolved = repoDirectory(directory, undefined);
+
+  const unread = unreadDirectory(directory, resolved);
+
+  return unread === undefined
+    ? Result.ok(members.filter((member) => member.directory === resolved))
+    : Result.err(unread);
+};
+
 /** Each manifest as a member a selector may pick, with its script names. */
 const membersOf = (
   manifests: readonly Manifest[],
@@ -1193,13 +1346,17 @@ const scriptsNamedBy = (
 };
 
 /**
- * Whether a step's working directory is the repository root: none, `.`, `./`,
- * or `${{ github.workspace }}`, which is where the checkout is.
+ * Whether a directory a run is read from (a step's working directory, a
+ * `--dir`) is where it starts: none, `.`, `./`, or `${{ github.workspace }}`,
+ * which is where the checkout is. The workflows and the manifests decide it
+ * alike, so that `pnpm --dir ./ run x` reads the same in both.
  */
 const isRootDirectory = (directory: string | undefined): boolean =>
   directory === undefined ||
-  path.posix.normalize(directory).replace(/\/$/u, '') === '.' ||
-  WORKSPACE_EXPRESSION.test(directory);
+  repoDirectory(directory, undefined) === ROOT_DIRECTORY;
+
+const workspaceRootBesideDirectory = (directory: string): string =>
+  `\`-w\` from \`${directory}\`, which runs the root of whichever workspace holds that directory, a nested one's or this one's; this does not tell them apart` as const;
 
 /**
  * Whether a script's name says it is a check a pull request should get.

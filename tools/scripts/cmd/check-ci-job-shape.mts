@@ -162,27 +162,27 @@ export const findJobShapeViolations = ({
         ),
         ...(!throughCiJob && !allowed.has(relativePath)
           ? [
-              `${label} runs its matrix entries without \`z:ci-job\`. Run each through \`pnpm run z:ci-job --build \${{ matrix.build }} --command \${{ matrix.command }}\`, so that a write names its step and \`check-all\` runs it too, or add the workflow to RAW_MATRIX_ALLOWED in check-ci-job-shape.mts with the reason.`,
+              `${label} runs its matrix entries without \`${CI_JOB}\`. Run each through \`pnpm run ${CI_JOB} ${CI_JOB_BUILD} \${{ matrix.build }} ${CI_JOB_COMMAND} \${{ matrix.command }}\`, so that a write names its step and \`check-all\` runs it too, or add the workflow to RAW_MATRIX_ALLOWED in check-ci-job-shape.mts with the reason.`,
             ]
           : []),
         ...(throughCiJob && alsoBare
           ? [
-              `${label} runs a matrix entry with \`pnpm run \${{ matrix.<key> }}\` beside \`z:ci-job\`; run every entry through \`z:ci-job\`.`,
+              `${label} runs a matrix entry with \`pnpm run \${{ matrix.<key> }}\` beside \`${CI_JOB}\`; run every entry through \`${CI_JOB}\`.`,
             ]
           : []),
         ...(throughCiJob && unreadable !== undefined
           ? [
-              `${label} runs \`z:ci-job\` on a matrix \`check-all\` cannot read (${unreadable}): it reads the \`include:\` entries and their \`command\` and \`build\`, handed on as \`--command \${{ matrix.command }}\` and \`--build \${{ matrix.build }}\`.`,
+              `${label} runs \`${CI_JOB}\` on a matrix \`check-all\` cannot read (${unreadable}): it reads the \`include:\` entries and their \`command\` and \`build\`, handed on as \`${CI_JOB_COMMAND} \${{ matrix.command }}\` and \`${CI_JOB_BUILD} \${{ matrix.build }}\`.`,
             ]
           : []),
         ...(throughCiJob && !reports
           ? [
-              `${label} runs its matrix through \`z:ci-job\` without the step after it that runs \`pnpm run --silent z:check-changed-gap\` ("When a check fails" in .github/workflows/README.md); add it as code-check.yml has it.`,
+              `${label} runs its matrix through \`${CI_JOB}\` without the step after it that runs \`pnpm run --silent z:check-changed-gap\` ("When a check fails" in .github/workflows/README.md); add it as code-check.yml has it.`,
             ]
           : []),
         ...(throughCiJob && assertsClean
           ? [
-              `${label} runs \`z:assert-repo-is-clean\` beside \`z:ci-job\`, which checks the tree itself and names the step that wrote; remove the step.`,
+              `${label} runs \`z:assert-repo-is-clean\` beside \`${CI_JOB}\`, which checks the tree itself and names the step that wrote; remove the step.`,
             ]
           : []),
       ],
@@ -191,11 +191,11 @@ export const findJobShapeViolations = ({
       ...(bareWorkflows.has(relativePath)
         ? []
         : [
-            `RAW_MATRIX_ALLOWED in check-ci-job-shape.mts names ${relativePath}, which is no check workflow running a matrix without \`z:ci-job\` any more; remove the entry.`,
+            `RAW_MATRIX_ALLOWED in check-ci-job-shape.mts names ${relativePath}, which is no check workflow running a matrix without \`${CI_JOB}\` any more; remove the entry.`,
           ]),
       ...(reason.trim() === ''
         ? [
-            `RAW_MATRIX_ALLOWED in check-ci-job-shape.mts allows ${relativePath} with no reason; say why its matrix runs without \`z:ci-job\`.`,
+            `RAW_MATRIX_ALLOWED in check-ci-job-shape.mts allows ${relativePath} with no reason; say why its matrix runs without \`${CI_JOB}\`.`,
           ]
         : []),
     ]),
@@ -203,14 +203,14 @@ export const findJobShapeViolations = ({
       .filter((relativePath) => !checkAllSet.has(relativePath))
       .map(
         (relativePath) =>
-          `${relativePath} runs its matrix through \`z:ci-job\`, and \`check-all\` does not read it; add it to MATRIX_WORKFLOWS in check-all.mts.`,
+          `${relativePath} runs its matrix through \`${CI_JOB}\`, and \`check-all\` does not read it; add it to MATRIX_WORKFLOWS in check-all.mts.`,
       ),
     ...checkAllWorkflows
       .filter((relativePath) => !ciJobWorkflows.has(relativePath))
       .map((relativePath) =>
         nonCheck.has(relativePath)
           ? `MATRIX_WORKFLOWS in check-all.mts names ${relativePath}, which no pull request runs; remove it, or restore its \`pull_request\` trigger.`
-          : `MATRIX_WORKFLOWS in check-all.mts names ${relativePath}, which runs no matrix through \`z:ci-job\`; remove it, or run that matrix through \`z:ci-job\`.`,
+          : `MATRIX_WORKFLOWS in check-all.mts names ${relativePath}, which runs no matrix through \`${CI_JOB}\`; remove it, or run that matrix through \`${CI_JOB}\`.`,
       ),
   ];
 };

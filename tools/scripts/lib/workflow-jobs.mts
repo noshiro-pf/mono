@@ -1,3 +1,4 @@
+import * as path from 'node:path';
 import {
   Arr,
   isRecord,
@@ -9,6 +10,17 @@ import {
 } from 'ts-data-forge';
 import type { ReadonlyRecord } from 'ts-type-forge';
 import { parse } from 'yaml';
+
+/**
+ * Whether a `shell` is one whose script the shell reader (`shell-commands.mts`)
+ * reads: `bash` or `sh`, by name or by path, with or without a template
+ * (`/usr/bin/bash -e {0}`). A step that gives none runs `bash` on a Linux
+ * runner.
+ */
+export const isPosixShell = (shell: string): boolean =>
+  ['bash', 'sh'].includes(
+    path.posix.basename(shell.trim().split(/\s/u, 1)[0] ?? ''),
+  );
 
 /**
  * A workflow's jobs, read by a YAML parser: each job's matrix as written, what
