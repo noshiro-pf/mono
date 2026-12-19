@@ -40,6 +40,11 @@ export const oxlintCodeToRuleId: ReadonlyMap<string, string> = new Map<
   ['eslint(no-sparse-arrays)', 'banned-syntax/no-sparse-array'],
   ['eslint(no-labels)', 'banned-syntax/no-labels'],
   ['typescript(no-explicit-any)', 'banned-syntax/no-any'],
+  ['typescript(no-unsafe-argument)', 'banned-syntax/no-any-value'],
+  ['typescript(no-unsafe-assignment)', 'banned-syntax/no-any-value'],
+  ['typescript(no-unsafe-call)', 'banned-syntax/no-any-value'],
+  ['typescript(no-unsafe-member-access)', 'banned-syntax/no-any-value'],
+  ['typescript(no-unsafe-return)', 'banned-syntax/no-any-value'],
   ['typescript(ban-ts-comment)', 'banned-syntax/no-ts-ignore'],
   [
     'typescript(no-unsafe-type-assertion)',
