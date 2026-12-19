@@ -134,6 +134,40 @@ update:
     # #2218.
     - preact
 
+# Security fixes for transitive dependencies whose parents' ranges do not
+# reach a patched release. None of them is in what a published package
+# installs: they come through `firebase-tools`, `firebase`, `firebase-admin`,
+# Astro and `zenn-cli`.
+#
+# pnpm applies an entry to every parent whose declared range intersects the
+# selector, whatever the lockfile resolved, so the lockfile cannot say when one
+# is spent: delete an entry once no parent declares a range reaching into it
+# in a dependency field that pnpm installs, which for a workspace member
+# includes `devDependencies` (`pnpm why <name>` names the parents, with the
+# versions they resolved rather than the ranges they declare).
+#
+# - `css-what` 8.1.0 is the first release outside the advisories' ranges;
+#   `css-select` 5 and 6, `cheerio-select` 2 and `svgo` 4 ask for 6 and 7.
+# - `websocket-driver` 0.8.3 is within the `>=0.5.1` that `faye-websocket`
+#   0.11.4, pinned by `@firebase/database`, declares. That range always
+#   reaches into the selector, so the entry stays while a parent such as
+#   `faye-websocket` declares it, and its replacement is as open as that
+#   range, so that it holds nothing back.
+# - `tar` 8 and `glob` 14 are majors that `firebase-tools` 15 does not ask for
+#   (`tar` 7 itself, `glob` 10 itself and through `archiver-utils`,
+#   `exegesis` and `rimraf` 5, which `firebase-admin` brings too). `glob` 14
+#   rather than the patched 13.0.7, because 13 asks for `minimatch` 10, which
+#   has an advisory of its own, and 14 for a patched 11.
+#
+# `minimatch` is not overridden: 11 removed `matchOne`, which `typedoc` 0.28
+# calls, and other parents declare 10 as well in their `package.json`, so an
+# entry would move every one of them onto a major none declares.
+overrides:
+  'css-what@<8.1.0': ^8.1.0
+  'glob@>=9.0.0 <13.0.7': ^14.0.9
+  'tar@<8.0.2': ^8.0.2
+  'websocket-driver@<0.8.3': '>=0.8.3'
+
 minimumReleaseAge: 10080 # = 7 days
 
 # 除外は「方針」ではなく「一時的な waiver」として書く。名前だけで書くと、その
