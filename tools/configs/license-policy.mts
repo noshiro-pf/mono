@@ -143,7 +143,8 @@ export const licensePolicy = {
         'Attribution license on browser-support data. `browserslist` reads it at build time to choose targets; the data itself is in no output, so there is nothing to attribute. What to watch: publishing a table derived from it (a compatibility page, say) needs the credit and a link to the license.',
     },
     {
-      license: 'CC BY-SA 4.0',
+      // 2.2.7 writes the same license as its SPDX identifier.
+      license: 'CC-BY-SA-4.0',
       packages: ['@cspell/dict-en-common-misspellings'],
       reason:
         'Attribution plus share-alike on a word list cspell loads when it runs. Not redistributed. What to watch: copying entries from it into a dictionary of our own would make that dictionary an adaptation, to be released under the same license.',

@@ -1,6 +1,6 @@
+import type { NonEmptyTuple } from 'ts-type-forge';
 /* cSpell:disable */
 import type { Linter } from 'eslint';
-import type { NonEmptyTuple } from 'ts-type-forge';
 
 /**
  * @description Enforce promises from async event methods are handled

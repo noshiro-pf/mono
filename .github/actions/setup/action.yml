@@ -55,7 +55,7 @@ runs:
   steps:
     - name: Install pnpm
       if: inputs.pnpm != 'false'
-      uses: pnpm/action-setup@v6.1.0
+      uses: pnpm/action-setup@v6.1.1
       with:
         # Its default, written out: the store is `setup-node`'s to cache, below,
         # where `cache: false` turns it off; a default that changed on an update
@@ -65,7 +65,7 @@ runs:
     # `node-version` wins over `node-version-file` when both are given, and
     # `setup-node` warns about it, so the file is named only when no version is.
     - name: Set up Node.js
-      uses: actions/setup-node@v7.1.0
+      uses: actions/setup-node@v7.2.0
       with:
         node-version: ${{ inputs.node-version }}
         node-version-file: ${{ case(inputs.node-version == '', 'package.json', '') }}

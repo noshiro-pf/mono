@@ -6,58 +6,58 @@
 # stay its own. check:root:dependency-specifiers holds both.
 catalog:
   '@playwright/test': 1.64.1
-  '@preact/signals': 2.11.3
-  '@preact/signals-core': 1.14.4
-  '@reduxjs/toolkit': 2.13.0
+  '@preact/signals': 2.12.0
+  '@preact/signals-core': 1.15.0
+  '@reduxjs/toolkit': 2.16.0
   '@testing-library/dom': 10.4.2
-  '@testing-library/preact': 3.2.4
+  '@testing-library/preact': 3.2.6
   '@testing-library/react': 16.3.3
   '@types/mdast': 4.0.4
-  '@types/node': 26.6.5
-  '@types/react': 19.3.0
+  '@types/node': 26.6.12
+  '@types/react': 19.3.4
   '@types/react-dom': 19.3.0
   '@typescript-eslint/eslint-plugin': 8.72.0
   '@typescript-eslint/parser': 8.72.0
   '@typescript-eslint/rule-tester': 8.72.0
-  '@vitejs/plugin-react': 6.1.2
-  '@vitest/browser-playwright': 5.0.5
-  '@vitest/coverage-istanbul': 5.0.5
-  '@vitest/ui': 5.0.5
-  argparse: 3.0.3
-  cspell: 10.4.0
+  '@vitejs/plugin-react': 6.3.1
+  '@vitest/browser-playwright': 5.1.2
+  '@vitest/coverage-istanbul': 5.1.2
+  '@vitest/ui': 5.1.2
+  argparse: 3.0.4
+  cspell: 10.7.0
   dedent: 1.7.2
   esbuild: 0.28.2
-  eslint: 10.13.0
-  firebase-tools: 15.34.1
-  immer: 11.2.7
+  eslint: 10.17.0
+  firebase-tools: 15.40.0
+  immer: 11.2.14
   jiti: 2.7.0
-  jotai: 3.0.1
-  markdownlint: 0.42.0
-  markdownlint-cli2: 0.24.0
+  jotai: 3.1.0
+  markdownlint: 0.42.2
+  markdownlint-cli2: 0.24.2
   mdast-util-from-markdown: 2.1.0
-  mobx: 7.1.0
-  npm-run-all2: 9.0.4
-  oxfmt: 0.74.0
-  oxlint: 1.89.0
-  oxlint-tsgolint: 7.0.2004
+  mobx: 7.1.8
+  npm-run-all2: 9.1.0
+  oxfmt: 0.83.0
+  oxlint: 1.98.0
+  oxlint-tsgolint: 7.0.2009
   playwright: 1.64.1
   preact: 10.29.8
-  preact-render-to-string: 6.8.1
+  preact-render-to-string: 6.8.4
   prettier: 3.9.10
   prettier-plugin-organize-imports: 4.3.0
-  prettier-plugin-packagejson: 3.0.2
+  prettier-plugin-packagejson: 3.1.0
   react: 19.3.1
   react-dom: 19.3.1
   rxjs: 7.8.2
   solid-js: 1.9.17
-  tsx: 4.23.15
+  tsx: 4.23.16
   typedoc: 0.28.20
   typedoc-github-theme: 0.4.0
   typescript: 6.0.3
   valtio: 2.3.2
-  vite: 8.3.5
-  vitest: 5.0.5
-  zustand: 5.0.15
+  vite: 8.4.3
+  vitest: 5.1.2
+  zustand: 5.1.0
 
 packages:
   - libs/*
@@ -165,6 +165,52 @@ update:
     # a change of its own.
     - prettier
 
+    # Blueprint 6.22 to 6.24 change how Callout, Popover, Overlay and Toaster
+    # draw, and the visual parity tests of the Blueprint port compare against
+    # the old drawing: 42 of them differ. Following the new drawing is a
+    # change of its own.
+    - '@blueprintjs/*'
+
+    # eslint-plugin-unicorn 81 adds `prefer-smaller-scope`, which reports
+    # existing code, and `libs/eslint-config-typed` lists each rule's options:
+    # taking the rule in, or turning it off, is a change of its own.
+    - eslint-plugin-unicorn
+
+    # eslint-plugin-prefer-arrow-functions 4 requires Node.js 24, above the
+    # minimum the packages support (22.23.4), so the `minimum` install fails.
+    - eslint-plugin-prefer-arrow-functions
+
+    # firebase-admin 14.6 takes @firebase/database 1.1.7, whose chain
+    # (@firebase/util 1.15.4) requires Node.js 24.12, above the minimum the
+    # packages support, so the `minimum` install fails.
+    - firebase-admin
+
+    # zenn-cli 0.5.20 brings mediabunny, under MPL-2.0, which the license
+    # policy does not let through. Whether it may is a decision of its own.
+    - zenn-cli
+
+    # @stylistic/eslint-plugin 6 deprecates most of its layout rules, and the
+    # generated rule types then admit only `0` for them, which the `'off'`
+    # entries of `libs/eslint-config-typed` no longer type-check against.
+    - '@stylistic/eslint-plugin'
+
+    # eslint-plugin-cypress 7.2, eslint-plugin-import-x 4.20 and
+    # eslint-plugin-n 18.6 add rules (`cypress/no-unnecessary-assertions`,
+    # `cypress/prefer-cypress-actions`, `import-x/no-self-package-import`,
+    # `n/require-child-process-timeout`) that `libs/eslint-config-typed` has
+    # to set, on or off, before its build type-checks. Choosing is a change of
+    # its own.
+    - eslint-plugin-cypress
+    - eslint-plugin-import-x
+    - eslint-plugin-n
+
+    # Playwright 1.66 (Chromium 1259) moves keyboard focus differently: in
+    # `libs/blueprint-synstate`'s `focus-visible.test.tsx`, `userEvent.tab()`
+    # from the body no longer lands on the button. Whether the test or the
+    # sheet has to follow is a change of its own.
+    - playwright
+    - '@playwright/test'
+
 # Security fixes for transitive dependencies whose parents' ranges do not
 # reach a patched release. None of them is in what a published package
 # installs: they come through `firebase-tools`, `firebase`, `firebase-admin`,
@@ -241,13 +287,9 @@ minimumReleaseAgeExcludePrune: true
 minimumReleaseAgeExclude:
   - '@octokit/auth-token@6.0.0'
   - '@octokit/core@7.0.8'
-  - '@octokit/endpoint@11.0.5'
-  - '@octokit/graphql@9.0.5'
   - '@octokit/openapi-types@29.0.1'
-  - '@octokit/request@10.0.16'
   - '@octokit/request-error@7.1.2'
   - '@octokit/types@18.0.0'
-  - '@types/react@19.3.0'
   - '@types/react-dom@19.3.0'
 
 allowBuilds:

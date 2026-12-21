@@ -1,5 +1,5 @@
 diff --git a/v5.4/output/lib-files/lib.es5.d.ts b/v5.5/output/lib-files/lib.es5.d.ts
-index 53881fb570fe010977691bcbd0cb4f342366ece7..14472dc358fd313791f916c1e53779615b41fdf5 100644
+index 53881fb570fe010977691bcbd0cb4f342366ece7..41824806dcba01d2fe17c7adfdbdd0b130e7360c 100644
 --- a/v5.4/output/lib-files/lib.es5.d.ts
 +++ b/v5.5/output/lib-files/lib.es5.d.ts
 @@ -926,7 +926,7 @@ interface Date {
@@ -11,7 +11,7 @@ index 53881fb570fe010977691bcbd0cb4f342366ece7..14472dc358fd313791f916c1e5377961
    getTimezoneOffset(): number;
    /**
     * Sets the date and time value in the Date object.
-@@ -5573,12 +5573,44 @@ declare namespace Intl {
+@@ -5573,12 +5573,43 @@ declare namespace Intl {
  
    const Collator: CollatorConstructor;
  
@@ -37,11 +37,10 @@ index 53881fb570fe010977691bcbd0cb4f342366ece7..14472dc358fd313791f916c1e5377961
 +  type NumberFormatOptionsUseGrouping =
 +    {} extends NumberFormatOptionsUseGroupingRegistry
 +      ? boolean
-+      :
-+          | keyof NumberFormatOptionsUseGroupingRegistry
-+          | 'true'
-+          | 'false'
-+          | boolean;
++      : | keyof NumberFormatOptionsUseGroupingRegistry
++        | 'true'
++        | 'false'
++        | boolean;
 +  type ResolvedNumberFormatOptionsUseGrouping =
 +    {} extends NumberFormatOptionsUseGroupingRegistry
 +      ? boolean
@@ -60,7 +59,7 @@ index 53881fb570fe010977691bcbd0cb4f342366ece7..14472dc358fd313791f916c1e5377961
      readonly minimumIntegerDigits?:
        | import('ts-type-forge').UintRangeInclusive<1, 21>
        | undefined;
-@@ -5599,17 +5631,18 @@ declare namespace Intl {
+@@ -5599,17 +5630,18 @@ declare namespace Intl {
    interface ResolvedNumberFormatOptions {
      readonly locale: string;
      readonly numberingSystem: string;
@@ -82,7 +81,7 @@ index 53881fb570fe010977691bcbd0cb4f342366ece7..14472dc358fd313791f916c1e5377961
        0,
        100
      >;
-@@ -5621,7 +5654,7 @@ declare namespace Intl {
+@@ -5621,7 +5653,7 @@ declare namespace Intl {
        1,
        21
      >;

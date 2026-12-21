@@ -1,5 +1,5 @@
 diff --git a/v5.4/output/lib-files-branded/lib.es5.d.ts b/v5.5/output/lib-files-branded/lib.es5.d.ts
-index 111dd8218dd1889ebd080abb94bd1c671cf27a15..1172af69e21faaa033828d049467fa0f55699cbf 100644
+index 111dd8218dd1889ebd080abb94bd1c671cf27a15..5b4a527c2efeeb449c1ac462864ac3c05d28d8a1 100644
 --- a/v5.4/output/lib-files-branded/lib.es5.d.ts
 +++ b/v5.5/output/lib-files-branded/lib.es5.d.ts
 @@ -1035,7 +1035,7 @@ interface Date {
@@ -11,7 +11,7 @@ index 111dd8218dd1889ebd080abb94bd1c671cf27a15..1172af69e21faaa033828d049467fa0f
    getTimezoneOffset(): import('ts-type-forge').SafeInt;
    /**
     * Sets the date and time value in the Date object.
-@@ -6241,12 +6241,44 @@ declare namespace Intl {
+@@ -6241,12 +6241,43 @@ declare namespace Intl {
  
    const Collator: CollatorConstructor;
  
@@ -37,11 +37,10 @@ index 111dd8218dd1889ebd080abb94bd1c671cf27a15..1172af69e21faaa033828d049467fa0f
 +  type NumberFormatOptionsUseGrouping =
 +    {} extends NumberFormatOptionsUseGroupingRegistry
 +      ? boolean
-+      :
-+          | keyof NumberFormatOptionsUseGroupingRegistry
-+          | 'true'
-+          | 'false'
-+          | boolean;
++      : | keyof NumberFormatOptionsUseGroupingRegistry
++        | 'true'
++        | 'false'
++        | boolean;
 +  type ResolvedNumberFormatOptionsUseGrouping =
 +    {} extends NumberFormatOptionsUseGroupingRegistry
 +      ? boolean
@@ -60,7 +59,7 @@ index 111dd8218dd1889ebd080abb94bd1c671cf27a15..1172af69e21faaa033828d049467fa0f
      readonly minimumIntegerDigits?:
        | import('ts-type-forge').UintRangeInclusive<1, 21>
        | undefined;
-@@ -6267,17 +6299,18 @@ declare namespace Intl {
+@@ -6267,17 +6298,18 @@ declare namespace Intl {
    interface ResolvedNumberFormatOptions {
      readonly locale: string;
      readonly numberingSystem: string;
@@ -82,7 +81,7 @@ index 111dd8218dd1889ebd080abb94bd1c671cf27a15..1172af69e21faaa033828d049467fa0f
        0,
        100
      >;
-@@ -6289,7 +6322,7 @@ declare namespace Intl {
+@@ -6289,7 +6321,7 @@ declare namespace Intl {
        1,
        21
      >;

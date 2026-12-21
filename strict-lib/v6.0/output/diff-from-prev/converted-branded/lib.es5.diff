@@ -1,5 +1,5 @@
 diff --git a/v5.9/output/lib-files-branded/lib.es5.d.ts b/v6.0/output/lib-files-branded/lib.es5.d.ts
-index 9cbe08b4d3629becb35117bc4bcbb84a8c87a0bb..17277347c4d47d2fe00cbf273d0f85534dfc9725 100644
+index 0b6090628c9bcc160ed6b4dc50d6e6736aff06b9..4e0bd1dd72740b6af9dd8e7f2f5eaafe43da8220 100644
 --- a/v5.9/output/lib-files-branded/lib.es5.d.ts
 +++ b/v6.0/output/lib-files-branded/lib.es5.d.ts
 @@ -7,7 +7,7 @@ License at http://www.apache.org/licenses/LICENSE-2.0

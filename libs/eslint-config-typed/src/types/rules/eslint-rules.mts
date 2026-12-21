@@ -6397,11 +6397,12 @@ namespace NoEmptyStaticBlock {
  * @link https://eslint.org/docs/latest/rules/no-eq-null
  *
  *  ```md
- *  | key         | value      |
- *  | :---------- | :--------- |
- *  | type        | suggestion |
- *  | deprecated  | false      |
- *  | recommended | false      |
+ *  | key            | value      |
+ *  | :------------- | :--------- |
+ *  | type           | suggestion |
+ *  | deprecated     | false      |
+ *  | hasSuggestions | true       |
+ *  | recommended    | false      |
  *  ```
  *
  * @internal Reached by indexing the rules record by the rule's name.
@@ -7954,11 +7955,12 @@ namespace NoNewFunc {
  * @link https://eslint.org/docs/latest/rules/no-new-native-nonconstructor
  *
  *  ```md
- *  | key         | value   |
- *  | :---------- | :------ |
- *  | type        | problem |
- *  | deprecated  | false   |
- *  | recommended | true    |
+ *  | key            | value   |
+ *  | :------------- | :------ |
+ *  | type           | problem |
+ *  | deprecated     | false   |
+ *  | hasSuggestions | true    |
+ *  | recommended    | true    |
  *  ```
  *
  * @internal Reached by indexing the rules record by the rule's name.

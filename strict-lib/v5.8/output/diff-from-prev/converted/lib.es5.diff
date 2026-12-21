@@ -1,5 +1,5 @@
 diff --git a/v5.7/output/lib-files/lib.es5.d.ts b/v5.8/output/lib-files/lib.es5.d.ts
-index 65c69bd4fff7160a0d73f9cb29c9ef8c6342521d..37d91641f6f5e20652e9ad67f3498d512ef81f79 100644
+index 850395b54e3df08c2d56ee8ae946bf2e319ce170..5a0ed5dbd7f709bf0e666dc3ceb7c689aeed5980 100644
 --- a/v5.7/output/lib-files/lib.es5.d.ts
 +++ b/v5.8/output/lib-files/lib.es5.d.ts
 @@ -804,7 +804,7 @@ interface Math {

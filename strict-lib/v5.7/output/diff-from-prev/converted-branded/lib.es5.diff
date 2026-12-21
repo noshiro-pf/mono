@@ -1,5 +1,5 @@
 diff --git a/v5.6/output/lib-files-branded/lib.es5.d.ts b/v5.7/output/lib-files-branded/lib.es5.d.ts
-index 1172af69e21faaa033828d049467fa0f55699cbf..4244e1373a6d1de425e5d6d56846712f043110af 100644
+index 5b4a527c2efeeb449c1ac462864ac3c05d28d8a1..6c6632a8a4ff207a9e436385dbaaa46a3f835f31 100644
 --- a/v5.6/output/lib-files-branded/lib.es5.d.ts
 +++ b/v5.7/output/lib-files-branded/lib.es5.d.ts
 @@ -2224,11 +2224,13 @@ interface ArrayBufferConstructor {
