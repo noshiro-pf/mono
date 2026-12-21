@@ -1,5 +1,14 @@
 # eslint-plugin-ts-type-forge
 
+## 0.8.30
+
+### Patch Changes
+
+- Updated dependencies [076cc43]
+- Updated dependencies [7fccf39]
+    - eslint-rule-forge@0.14.0
+    - ts-type-forge@9.2.8
+
 ## 0.8.29
 
 ### Patch Changes

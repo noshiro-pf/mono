@@ -1,5 +1,15 @@
 # eslint-plugin-ts-data-forge
 
+## 0.13.5
+
+### Patch Changes
+
+- Updated dependencies [076cc43]
+- Updated dependencies [7fccf39]
+    - eslint-rule-forge@0.14.0
+    - ts-type-forge@9.2.8
+    - ts-data-forge@15.1.1
+
 ## 0.13.4
 
 ### Patch Changes
