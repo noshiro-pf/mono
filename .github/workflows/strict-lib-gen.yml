@@ -12,18 +12,10 @@ name: Strict Lib Generation
 # reached `main` with a green pull request. `output/diff-from-prev/` had in
 # fact gone stale that way after #1744 and #1751.
 #
-# A workflow of its own rather than a matrix entry elsewhere, because neither
-# existing gate fits what the generator reads:
-#
-# - code-check.yml gates on the `code` list of the gate's ignore lists
-#   (tools/configs/gate-ignore-lists.json), which ignores
-#   `**.md`. The generator copies each harness's `CHANGELOG.md` into the
-#   published bundle, so a markdown-only diff — a `chore: version packages`
-#   branch is exactly that — can change the output and would skip the check.
-# - style-check.yml gates on almost nothing, which is right for formatting but
-#   would regenerate the library on every pull request in the repository.
-#
-# So it gates on the `strict-lib` list, a list of its own.
+# A workflow of its own rather than a matrix entry elsewhere: it once gated on
+# a diff list of its own. Every check workflow now runs on every pull request
+# (only `skip-ci` holds one), so the reason that remains is the generator's
+# own setup, which no other workflow's matrix shares.
 #
 # The check workflow shape — triggers, concurrency, `permissions: {}`, the
 # gate, the aggregate — is in README.md.
@@ -52,54 +44,6 @@ concurrency:
 permissions: {}
 
 jobs:
-  # The ignore list is `strict-lib` in tools/configs/gate-ignore-lists.json.
-  # A pull request is skipped only when *every* changed path
-  # matches it, so a pattern belongs there only when nothing below can read the
-  # paths it matches. Why each entry is there, and why some are not:
-  #
-  # Ignored:
-  #
-  # - `experimental/`, `docs/`, `articles/`, `books/`, `verify-npm-packages/`,
-  #   `repo-settings/`, `.changeset/`: nothing the generator runs reads them.
-  #   A changeset changes the output only once `changeset version` has
-  #   rewritten a harness's `CHANGELOG.md` and `package.json`, and that
-  #   rewrite is under `strict-lib/`, which is not ignored.
-  # - `apps/`, `languages/`: the generator imports nothing from them. Their
-  #   `package.json` files are read by the `pnpm install` the generator runs
-  #   at the end, but the setup step below has already installed the same
-  #   lockfile, and `--frozen-lockfile` there fails first on a manifest
-  #   the lockfile does not match. The harnesses' type checks do not read
-  #   them either; the `ws:build:deps` before those builds the `languages/`
-  #   packages the workspace links, but only because `assert-deps-built`
-  #   asks for every linked `dist/`, and code-check.yml builds them on any
-  #   diff there.
-  # - `LICENSE` and the style tools' own configuration (`.editorconfig`,
-  #   `.prettierrc`, `.prettierignore`, `.cspell.config.yaml`,
-  #   `**/cspell.config.yaml`, `.markdownlint-cli2.mjs`): Prettier, cspell and
-  #   markdownlint do not run here. oxfmt does, and its configuration is under
-  #   `strict-lib/`.
-  # - `*.md` and `libs/**/*.md`: markdown at the root and in the libraries.
-  #   `*.md` does not cross a `/`, so it matches `CLAUDE.md` and `README.md`
-  #   and nothing deeper.
-  #
-  # Deliberately not ignored:
-  #
-  # - `**.md`: each harness's `CHANGELOG.md` is copied into the published
-  #   bundle, and the bundle's `README.md` is generated. This is why the
-  #   workflow does not share code-check.yml's `code` list.
-  # - `**.txt`: `output/diff-from-prev/*/summary.txt` is generated output.
-  # - `libs/`: the generator imports `ts-data-forge`, `ts-repo-utils`,
-  #   `ts-type-forge` and `ts-fortress` from their sources through
-  #   `tools/configs/tsconfig.tsx.json`. Listing only those four would miss the
-  #   next import someone adds, so the whole directory stays in.
-  # - `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`: a new oxfmt or
-  #   TypeScript version changes the formatted and parsed output.
-  # - `tools/`: `tsconfig.tsx.json` decides what those imports resolve to.
-  # - `.github/`: this workflow, check-gates.yml and the setup action are in
-  #   it.
-  #
-  # When the generator starts reading something new, check it against the
-  # list before relying on a green run.
   gates:
     if: >-
       github.event_name != 'pull_request' ||
@@ -108,9 +52,7 @@ jobs:
     permissions:
       actions: read
       contents: read
-      pull-requests: read
     with:
-      diff-scope: strict-lib
       result-job: strict-lib-gen-result / result
 
   strict-lib-gen:
@@ -118,8 +60,6 @@ jobs:
     if: >-
       !cancelled() &&
       (github.event_name != 'pull_request' || !contains(github.event.pull_request.labels.*.name, 'skip-ci')) &&
-      needs.gates.outputs.branch_up_to_date != 'false' &&
-      needs.gates.outputs.should_run != 'false' &&
       needs.gates.outputs.reused_result == ''
     runs-on: ubuntu-latest
     permissions:

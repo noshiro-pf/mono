@@ -48,16 +48,15 @@
 # られた状態は、次に誰かが `apply` を実行した瞬間に効く。
 /repo-settings/ @noshiro-pf
 
-# diff gate の無視リスト。パスを足すとそのワークフローはそのパスだけの差分を
-# 黙ってスキップし、誤って足しても何も失敗しない（ワークフローが読むパスかどう
-# かは人にしか判断できない）。めったに変わらないので、ゲートにしても auto-merge
-# はほとんど止まらない。
+# 無視リスト。CI はもう読まないが、`check-changed` がこのリストで型チェックと
+# テストを省くので、誤って足すとローカルの検査が黙ってそのパスを見なくなる。
+# めったに変わらないので、ゲートにしても auto-merge はほとんど止まらない。
 /tools/configs/gate-ignore-lists.json @noshiro-pf
 
-# 上のリストを読んでスキップを決める gate のコード（`check-diff`）と、setup
-# action が `pnpm install` の前に動かす install ステップ。パターンの照合が変わ
-# ればリストを足したのと同じことが黙って起き、install はすべてのジョブで依存を
-# 入れる。どちらもめったに変わらない。
+# 上のリストのパターン照合（`check-diff`、`should-run`）と、setup action が
+# `pnpm install` の前に動かす install ステップ。照合が変わればリストを足したのと
+# 同じことが黙って起き、install はすべてのジョブで依存を入れる。どちらもめった
+# に変わらない。
 /tools/scripts/cmd/workflow-steps.mts @noshiro-pf
 
 # あえて入れていないもの:

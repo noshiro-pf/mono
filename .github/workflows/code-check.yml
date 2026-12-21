@@ -39,13 +39,8 @@ jobs:
     permissions:
       actions: read
       contents: read
-      pull-requests: read
     with:
-      diff-scope: code
       result-job: code-check-result / result
-      # `coverage-main` runs on a reused verdict and skips on an irrelevant
-      # diff, so on a push the diff question is asked either way.
-      diff-when-reused: ${{ github.event_name == 'push' }}
 
   # No `build` job: each entry builds what it reads, right after `gates`. One
   # `ws:build` handed to the matrix as an artifact cost the critical path
@@ -64,8 +59,6 @@ jobs:
     if: >-
       !cancelled() &&
       (github.event_name != 'pull_request' || !contains(github.event.pull_request.labels.*.name, 'skip-ci')) &&
-      needs.gates.outputs.branch_up_to_date != 'false' &&
-      needs.gates.outputs.should_run != 'false' &&
       needs.gates.outputs.reused_result == ''
     # The command alone, as the check is named, so that the properties below
     # do not join the context name unblock-prs and the rulesets read.
@@ -81,7 +74,7 @@ jobs:
     # The `queue/` prefix is `LAYER_BRANCH_PREFIX` in `libs/pr-merge-queue`, reserved
     # by `repo-settings/rulesets/queue-branches.json`: change them together.
     env:
-      CODEMOD_DIFF_BASE: ${{ case(github.event_name == 'pull_request', github.event.pull_request.base.sha, github.event_name == 'push', github.event.before, startsWith(github.ref, 'refs/heads/queue/'), 'origin/main', '') }}
+      CODEMOD_DIFF_BASE: ${{ case(github.event_name == 'pull_request' && needs.gates.outputs.diff_base != '', needs.gates.outputs.diff_base, github.event_name == 'pull_request', github.event.pull_request.base.sha, github.event_name == 'push', github.event.before, startsWith(github.ref, 'refs/heads/queue/'), 'origin/main', '') }}
 
     strategy:
       fail-fast: false
@@ -299,7 +292,7 @@ jobs:
         continue-on-error: true
         timeout-minutes: 2
         env:
-          GAP_BASE: ${{ case(github.event_name == 'pull_request', github.event.pull_request.base.sha, 'origin/main') }}
+          GAP_BASE: ${{ case(github.event_name == 'pull_request' && needs.gates.outputs.diff_base != '', needs.gates.outputs.diff_base, github.event_name == 'pull_request', github.event.pull_request.base.sha, 'origin/main') }}
           GAP_JOB: ${{ matrix.command }}
         run: |
           if [ "${GAP_BASE}" = 'origin/main' ]; then
@@ -328,18 +321,12 @@ jobs:
   # A job of its own rather than a step condition inside the matrix job,
   # because a matrix entry that boots a runner and skips every step still
   # reports a green check run named after a command that did not run.
-  #
-  # Gated on the diff exactly as the matrix is — `gates` compares against
-  # `github.event.before` on main, and answers that even for a reused verdict
-  # (`diff-when-reused`) — so a merge that touched nothing the tests read
-  # uploads nothing.
   coverage-main:
     needs: gates
     if: >-
       !cancelled() &&
       github.event_name == 'push' &&
-      needs.gates.outputs.reused_result != '' &&
-      needs.gates.outputs.should_run != 'false'
+      needs.gates.outputs.reused_result != ''
     runs-on: ubuntu-latest
     # `actions: read` to find and download the reports of an earlier run.
     permissions:
@@ -416,13 +403,14 @@ jobs:
   # Where no run of the tree kept them, nothing is uploaded: the statuses are
   # informational, and running the coverage again here would cost what the
   # reused verdict saved. See "Reusing what a pull request produced" in
-  # README.md.
+  # README.md. Nor on a branch behind its base (`diff_base` set): Codecov
+  # would compare the reports with a base the branch does not contain.
   coverage-pr:
     needs: gates
     if: >-
       !cancelled() &&
       github.event_name == 'pull_request' &&
-      needs.gates.outputs.branch_up_to_date != 'false' &&
+      needs.gates.outputs.diff_base == '' &&
       needs.gates.outputs.reused_result == 'success'
     name: coverage-pr (${{ matrix.artifact }})
     runs-on: ubuntu-latest

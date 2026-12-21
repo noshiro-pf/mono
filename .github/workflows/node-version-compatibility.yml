@@ -37,15 +37,7 @@ jobs:
     permissions:
       actions: read
       contents: read
-      pull-requests: read
     with:
-      # What code-check.yml's list ignores, but for the app pages it takes
-      # back: nothing in them depends on the Node.js version this matrix
-      # varies. Like that list, the runtime list takes back the documents a
-      # unit test reads, since this matrix runs the unit tests too.
-      # tools/configs/gate-ignore-lists.json keeps the lists side by side (see
-      # "The ignore lists" in README.md).
-      diff-scope: runtime
       result-job: test-node-versions-result / result
 
   test-node-versions:
@@ -53,8 +45,6 @@ jobs:
     if: >-
       !cancelled() &&
       (github.event_name != 'pull_request' || !contains(github.event.pull_request.labels.*.name, 'skip-ci')) &&
-      needs.gates.outputs.branch_up_to_date != 'false' &&
-      needs.gates.outputs.should_run != 'false' &&
       needs.gates.outputs.reused_result == ''
     runs-on: ubuntu-latest
     permissions:

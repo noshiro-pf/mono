@@ -3,11 +3,7 @@
 # Docs: https://gh.io/actions-lockfile
 version: 'v0.0.3'
 workflows:
-    '.github/workflows/check-gates.yml':
-        - 'actions/cache@v5.1.0'
-        - 'actions/checkout@v7.0.1'
-        - 'actions/setup-node@v7.1.0'
-        - 'pnpm/action-setup@v6.1.0'
+    '.github/workflows/check-gates.yml': []
     '.github/workflows/check-result.yml': []
     '.github/workflows/code-check.yml':
         - 'actions/cache@v5.1.0'

@@ -9,13 +9,6 @@ name: SynState Benchmark
 # The check workflow shape — triggers, concurrency, `permissions: {}`, the
 # gate, the aggregate — is in README.md. What is particular to this one:
 #
-# - It gates on the `benchmark` list (`diff-scope: benchmark`), which ignores
-#   what `code` does: the build it runs reads every workspace package SynState
-#   is built from, and a hand-kept list of those would miss the next one,
-#   while a docs page changes no number it measures. The list takes back
-#   apps/synstate-docs/src/data, so that a diff of the committed tables alone
-#   is judged too, and not the documents a unit test reads, which the
-#   benchmark does not read.
 # - On `main` the job runs even when the verdict is reused, because that run
 #   is what stores the baseline the next pull request is compared with. The
 #   aggregate still reports the reused verdict. What it stores is the
@@ -64,12 +57,7 @@ jobs:
     permissions:
       actions: read
       contents: read
-      pull-requests: read
     with:
-      diff-scope: benchmark
-      # A reused verdict does not skip `benchmark` on `main`, so the diff
-      # question is answered there all the same.
-      diff-when-reused: ${{ github.event_name == 'push' }}
       result-job: synstate-benchmark-result / result
 
   benchmark:
@@ -79,8 +67,6 @@ jobs:
     if: >-
       !cancelled() &&
       (github.event_name != 'pull_request' || !contains(github.event.pull_request.labels.*.name, 'skip-ci')) &&
-      needs.gates.outputs.branch_up_to_date != 'false' &&
-      needs.gates.outputs.should_run != 'false' &&
       (needs.gates.outputs.reused_result == '' || github.event_name == 'push')
     # Pinned, not `ubuntu-latest`. Comparability is the entire point: these
     # numbers are published, and a table measured on one image beside a table

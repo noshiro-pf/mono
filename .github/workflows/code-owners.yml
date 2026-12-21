@@ -14,12 +14,17 @@ name: Code Owners
 
 on:
   pull_request_target: # zizmor: ignore[dangerous-triggers] nothing from the pull request is checked out or run; README.md, "`pull_request_target`"
-    branches:
-      - 'main'
-      # Frozen snapshots, never merged back; see `lint-pull-request.yml`.
-      - '!archive/**'
+    # No `branches:` filter but the frozen snapshots of `archive/**`, which
+    # are never merged back: a pull request onto any other base is judged, a
+    # stacked layer included, so that a stack can be checked whole before any
+    # of it merges. Nothing holds this one, `skip-ci` included (see above).
+    branches-ignore:
+      - 'archive/**'
     types:
       - opened
+      # A pull request closed and reopened while its stack was reshuffled
+      # brings no other event for the head it was reopened at.
+      - reopened
       # The base branch changes what the pull request changes.
       - edited
       - synchronize
@@ -54,7 +59,10 @@ jobs:
   # or a fork's. Why each path is listed is in the file.
   #
   # The file is read as the base branch has it, so a pull request cannot
-  # rewrite the rules it is judged by. `pr-report-core` (`code-owners.mts`)
+  # rewrite the rules it is judged by; for a stacked layer, whose base is
+  # another unmerged pull request's branch, as the default branch has it
+  # (`github.sha`, which `pull_request_target` points at its tip), so that a
+  # layer below cannot rewrite them either. `pr-report-core` (`code-owners.mts`)
   # works out the same wait for the merge queue and the Pull Requests Manager,
   # from the `enforced-by:` line at the file's head, which names this job.
   #
@@ -77,7 +85,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           AUTHOR: ${{ github.event.pull_request.user.login }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          RULES_SHA: ${{ case(github.event.pull_request.base.ref == case(github.event.repository.default_branch != '', github.event.repository.default_branch, 'main'), github.event.pull_request.base.sha, github.sha) }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           HEAD_REF: ${{ github.event.pull_request.head.ref }}
           HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
@@ -100,8 +108,8 @@ jobs:
             exit 1
           }
 
-          if ! gh api "repos/${GITHUB_REPOSITORY}/contents/.github/CODEOWNERS?ref=${BASE_SHA}" --jq '.content' >codeowners.b64; then
-            fail "Cannot read .github/CODEOWNERS at the base, ${BASE_SHA}."
+          if ! gh api "repos/${GITHUB_REPOSITORY}/contents/.github/CODEOWNERS?ref=${RULES_SHA}" --jq '.content' >codeowners.b64; then
+            fail "Cannot read .github/CODEOWNERS at ${RULES_SHA}."
           fi
           base64 -d codeowners.b64 >codeowners.txt
 

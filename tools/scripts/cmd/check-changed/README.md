@@ -111,9 +111,9 @@ by case. In order:
    `.prettierrc` or `.prettierignore` changed).
 
 A path the code gate ignores (the `code` list of
-`tools/configs/gate-ignore-lists.json`, which `code-check.yml`'s gate reads,
-less what its `!` exceptions take back) touches its package's documents only:
-the generators run, the type check and tests do not, as CI's would not. A
+`tools/configs/gate-ignore-lists.json`, less what its `!` exceptions take back)
+touches its package's documents only:
+the generators run, the type check and tests do not. A
 Markdown page the gate excepts, under `apps/*/src/`, is code and still gets
 `check:md`, which reads it unless `.markdownlint-cli2.mjs` leaves it out (as it
 does every page under a `docs/` directory). A document a unit test reads (the

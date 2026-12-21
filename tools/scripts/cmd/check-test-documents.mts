@@ -118,7 +118,7 @@ export const findTestDocumentViolations = ({
     .flatMap(([file, document]) =>
       TEST_LISTS.filter((list) => !lists[list].includes(`!${document}`)).map(
         (list) =>
-          `${document}, which ${file} reads, has no exception "!${document}" in the \`${list}\` list of ${GATE_LISTS_FILE}, so a diff of it alone runs no unit test: add it.`,
+          `${document}, which ${file} reads, has no exception "!${document}" in the \`${list}\` list of ${GATE_LISTS_FILE}: add it, so that the lists stay in step (see "The ignore lists" in .github/workflows/README.md).`,
       ),
     );
 

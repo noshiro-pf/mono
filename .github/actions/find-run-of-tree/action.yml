@@ -106,10 +106,11 @@ runs:
 
         for run_id in ${run_ids}; do
           # As check-gates.yml reuses a verdict: only from a run whose gate
-          # recorded it as one about the tree. A pull request onto another
-          # branch runs its head merged into that base's workflow files.
+          # recorded it as one about the tree, by running that step rather
+          # than skipping it. A pull request onto another branch, or one
+          # behind main, runs its head merged into that base's workflow files.
           if ! about_tree="$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${run_id}/jobs?filter=latest&per_page=100" \
-            --jq 'any(.jobs[].steps[]?; .name == "Verdict reusable by tree: true")' 2>"${errors}")"; then
+            --jq 'any(.jobs[].steps[]?; .name == "Verdict reusable by tree: true" and .conclusion == "success")' 2>"${errors}")"; then
             produce_it_here "Could not list the jobs of run ${run_id}: $(<"${errors}")"
           fi
           if [ "${about_tree}" != 'true' ]; then
