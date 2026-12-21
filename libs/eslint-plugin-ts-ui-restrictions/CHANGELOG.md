@@ -1,5 +1,14 @@
 # eslint-plugin-ts-ui-restrictions
 
+## 1.0.5
+
+### Patch Changes
+
+- Updated dependencies [076cc43]
+- Updated dependencies [7fccf39]
+    - eslint-rule-forge@0.14.0
+    - ts-type-forge@9.2.8
+
 ## 1.0.4
 
 ### Patch Changes
