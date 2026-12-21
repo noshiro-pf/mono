@@ -22,9 +22,8 @@ name: Verify Lockfile
 #
 # The job also refuses a `package.json` or lockfile under `experimental/`
 # (`experimental/README.md` says why none stays there). That has nothing to do
-# with the action pins; it is here because the check workflows skip a diff that
-# touches `experimental/` alone, which is exactly the diff that adds one, and
-# this is the one job with a checkout that runs on every pull request. A step
+# with the action pins; it is here because this job is quick and runs on every
+# pull request, whatever its labels. A step
 # costs no job and no required context of its own, at the price of a failure
 # reported under `verify-lockfile`, so the step's message says what it found.
 

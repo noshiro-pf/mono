@@ -11,15 +11,19 @@ name: Lint Pull Request
 
 on:
   pull_request_target: # zizmor: ignore[dangerous-triggers] nothing from the pull request is checked out or run; README.md, "`pull_request_target`"
-    branches:
-      - 'main'
-      # `archive/**` holds frozen snapshots of retired work. They are never
-      # merged back, so every check on them is wasted CI. `main` above already
-      # excludes them; the negation states the intent explicitly so that
-      # widening the filter later does not quietly pull them back in.
-      - '!archive/**'
+    # No `branches:` filter but the frozen snapshots of `archive/**`, which
+    # are never merged back: a pull request onto any other base is judged, a
+    # stacked layer included, so that a stack can be checked whole before any
+    # of it merges. Only `skip-ci` holds these, as it holds the check
+    # workflows.
+    branches-ignore:
+      - 'archive/**'
     types:
       - opened
+      # A pull request closed and reopened while its stack was reshuffled
+      # brings no other event for the head it was reopened at, so it judges
+      # under `skip-ci` too, as `opened` does.
+      - reopened
       # Title, body or base branch; the title is what this workflow reads it
       # for. Under `skip-ci` an edit that leaves the title alone judges nothing
       # (see above the jobs); otherwise every edit re-runs all three.
@@ -46,6 +50,7 @@ concurrency:
       case(
         contains(github.event.pull_request.labels.*.name, 'skip-ci') &&
         !(github.event.action == 'opened' ||
+          github.event.action == 'reopened' ||
           (github.event.action == 'edited' && github.event.changes.title != '')),
         format('-idle-{0}', github.run_id),
         '') }}
@@ -90,9 +95,10 @@ jobs:
   #   here, and a base change is the case this exists for. When the layer
   #   below merges, GitHub moves this pull request onto `main` while its
   #   branch still holds that layer's own commit, which the commit count would
-  #   read as a second one until the restack. The workflow reads only pull
-  #   requests into `main`, and a layer's head was pushed while it was based
-  #   on the layer below, so that head has no verdict, which holds it.
+  #   read as a second one until the restack. The verdict the head was given
+  #   on the layer below stands until then; the restack's push is a
+  #   `synchronize`, which has no verdict, and `unblock-prs` takes the label
+  #   off after it, which judges the restacked head.
   #
   # A title edit runs the three under `skip-ci` too, so that a title edited in
   # the seconds after the label went on is judged rather than left on the
@@ -111,6 +117,7 @@ jobs:
     if: &judges >-
       !contains(github.event.pull_request.labels.*.name, 'skip-ci') ||
       github.event.action == 'opened' ||
+      github.event.action == 'reopened' ||
       (github.event.action == 'edited' && github.event.changes.title != '')
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -206,7 +213,7 @@ jobs:
       #
       # A stacked pull request (CLAUDE.md, "Commits and pull requests") is
       # based on the layer below, so `.commits` is its own commit, and this
-      # workflow, filtered to `main`, does not run on it at all. When the layer
+      # job judges it as it judges a pull request onto `main`. When the layer
       # below merges, GitHub moves its base to `main`, and until it is rebased
       # (unless GitHub rebased it in that move) it still carries the original
       # commit of the layer that was squashed into `main`, so the count would

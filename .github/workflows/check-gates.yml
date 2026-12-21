@@ -1,26 +1,15 @@
 name: Check Gates
 
-# The gate every check workflow calls: is the pull request's branch up to
-# date with the base branch, does its diff touch anything the caller reads,
-# and has an earlier run already reached a verdict on this tree? The
-# design — why the questions are asked here rather than in a job-level `if`,
-# what the callers do with the answers, what may go on an ignore list, which
-# verdicts are reused — is in README.md, under "The gate: `check-gates.yml`".
-# What follows is only what the steps themselves need to say.
+# The gate every check workflow calls: has an earlier run already reached a
+# verdict on this tree? It skips nothing on its own account: the one state
+# that holds a check workflow is `skip-ci`, read by the caller from the event.
+# The design — what the caller does with the answer, which verdicts are
+# reused — is in README.md, under "The gate: `check-gates.yml`". What follows
+# is only what the steps themselves need to say.
 
 on:
   workflow_call:
     inputs:
-      diff-scope:
-        description: >-
-          Which list of tools/configs/gate-ignore-lists.json to gate on: `code` for
-          code-check.yml, `runtime` for node-version-compatibility.yml,
-          `benchmark` for synstate-benchmark.yml, `style` for
-          style-check.yml, `strict-lib` for strict-lib-gen.yml. `none` skips
-          the diff question altogether, for the one workflow that gates itself
-          in shell — the gate then costs a few API calls and no checkout.
-        type: string
-        required: true
       result-job:
         description: >-
           The caller's aggregate job as the jobs API names it, which for a job
@@ -29,32 +18,15 @@ on:
           on the same tree is what gets reused.
         type: string
         required: true
-      diff-when-reused:
-        description: >-
-          Answer the diff question even when a verdict is reused, for a caller
-          with a job that a reused verdict does not skip but an irrelevant
-          diff does — `coverage-main` in code-check.yml, `benchmark` in
-          synstate-benchmark.yml. Otherwise a reused
-          verdict leaves `should_run` empty and saves the checkout.
-        type: boolean
-        default: false
     outputs:
-      branch_up_to_date:
+      diff_base:
         description: >-
-          `false` when the pull request's branch is behind its base branch and
-          the caller's checks should be skipped, `true` otherwise. Empty if
-          this workflow failed to reach an answer, which the callers read as
-          `true`.
-        value: ${{ jobs.check.outputs.branch_up_to_date }}
-      should_run:
-        description: >-
-          `false` when the diff touches nothing the caller reads, `true`
-          otherwise. Empty for `diff-scope: none`, and empty when the branch
-          is behind — the caller skips on `branch_up_to_date` in that case, so
-          there is no point paying for the answer — and when a verdict is
-          reused, unless `diff-when-reused` is set. Callers read empty as
-          `true`.
-        value: ${{ jobs.check.outputs.should_run }}
+          The merge base of a pull request's branch and its base when the
+          branch is behind it, for the checks that read only the change to
+          diff against. Empty when the branch is up to date (the base's tip
+          is then the merge base), for any other event, and when the answer
+          could not be had.
+        value: ${{ jobs.check.outputs.diff_base }}
       reused_result:
         description: >-
           `success` or `failure` when an earlier run of the calling workflow
@@ -71,129 +43,117 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
 
-    # A few API calls and a read-only checkout. `gh` needs a token to be set
-    # at all, hence `github.token`; `actions: read` is what listing the
-    # earlier runs and their jobs needs, and `pull-requests: read` what asking
-    # whether the base is a stacked pull request's parent needs.
+    # A few API calls and no checkout. `gh` needs a token to be set at all,
+    # hence `github.token`; `actions: read` is what listing the earlier runs
+    # and their jobs needs, and `contents: read` what comparing the branch
+    # with the default branch and reading a commit's tree need.
     permissions:
       actions: read
       contents: read
-      pull-requests: read
 
     outputs:
-      branch_up_to_date: ${{ steps.branch_state.outputs.branch_up_to_date }}
-      should_run: ${{ steps.check_diff.outputs.should_run }}
+      diff_base: ${{ steps.branch_state.outputs.diff_base }}
       reused_result: ${{ steps.reuse.outputs.reused_result }}
       reused_from: ${{ steps.reuse.outputs.reused_from }}
 
     steps:
-      # A later run's reuse lookup reads this step's *name* back from this
-      # run's jobs list: the one record of what this run's verdict is about
-      # that is written when the run happens, rather than read afterwards
-      # from a pull request whose base may since have been changed. The
+      # Nothing is skipped for being behind any more: a pull request onto any
+      # base, stacked or not, runs its checks on every event that reaches the
+      # caller, and only `skip-ci` holds them. Whether the branch is behind its
+      # base is still asked, for two things. A run made while behind `main`
+      # executes the workflow files of the head merged into `main`, not the
+      # head's own, so its verdict is not one a later run on the same tree may
+      # reuse (the step below). And a check that reads only the change diffs
+      # against `diff_base`: the merge base when the branch is behind, since a
+      # two-dot diff against the base's tip would count the base's own later
+      # changes as the pull request's. See "The gate" in README.md.
+      - name: Check whether the branch is behind its base
+        id: branch_state
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          # The base's tip as the event saw it, which is what the checks that
+          # read only the change otherwise diff against. A SHA rather than the
+          # branch name, which may hold characters a URL path does not take.
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          DEFAULT_BRANCH: ${{ case(github.event.repository.default_branch != '', github.event.repository.default_branch, 'main') }}
+        run: |
+          # Leaves the outputs empty: an empty `branch_up_to_date` counts as up
+          # to date below, and an empty `diff_base` leaves the callers on the
+          # base's tip, as before.
+          unknown() {
+            echo "${1}"
+            exit 0
+          }
+
+          if [ "${GITHUB_EVENT_NAME}" != 'pull_request' ]; then
+            unknown "Not a pull request event (${GITHUB_EVENT_NAME}): there is no base branch to be behind."
+          fi
+
+          errors="$(mktemp -p "${RUNNER_TEMP}")" || unknown 'Could not create a temporary file.'
+
+          if ! answer="$(gh api "repos/${GITHUB_REPOSITORY}/compare/${BASE_SHA}...${HEAD_SHA}" --jq '[.behind_by, .merge_base_commit.sha] | @tsv' 2>"${errors}")"; then
+            unknown "Could not compare ${BASE_SHA} (${BASE_REF}) with ${HEAD_SHA}: $(<"${errors}")"
+          fi
+
+          behind_by="${answer%%$'\t'*}"
+          merge_base="${answer#*$'\t'}"
+
+          case "${behind_by}" in
+            '' | *[!0-9]*)
+              unknown "The compare API answered \"${answer}\", which is not a commit count and a merge base."
+              ;;
+          esac
+
+          if [ "${behind_by}" -eq 0 ]; then
+            echo "The branch is up to date with ${BASE_REF}."
+            if [ "${BASE_REF}" = "${DEFAULT_BRANCH}" ]; then
+              echo 'branch_up_to_date=true' >>"${GITHUB_OUTPUT}"
+            fi
+            exit 0
+          fi
+
+          summary="The branch is ${behind_by} commit(s) behind ${BASE_REF}. The checks run, and those that read only the change diff against the merge base, ${merge_base}."
+          if [ "${BASE_REF}" = "${DEFAULT_BRANCH}" ]; then
+            summary="${summary} Run while behind ${DEFAULT_BRANCH}, their verdict is not reused by tree."
+          fi
+          echo "${summary}"
+          echo "${summary}" >>"${GITHUB_STEP_SUMMARY}"
+          if [ "${BASE_REF}" = "${DEFAULT_BRANCH}" ]; then
+            echo 'branch_up_to_date=false' >>"${GITHUB_OUTPUT}"
+          fi
+          case "${merge_base}" in
+            '' | *[!0-9a-f]*) ;;
+            *) echo "diff_base=${merge_base}" >>"${GITHUB_OUTPUT}" ;;
+          esac
+
+      # A later run's reuse lookup reads this step back from this run's jobs
+      # list: the one record of what this run's verdict is about that is
+      # written when the run happens, rather than read afterwards from a pull
+      # request whose base may since have been changed. It counts only where
+      # the step succeeded; skipped by its `if`, it records "not reusable". The
       # workflow files a `pull_request` run executes are those of the head
       # merged into its base, which is the head's tree only when the base is
-      # the default branch and the branch is up to date with it — and a run
-      # made while behind has no verdict to read. First, so that it is in the
-      # list whatever the steps after it do. See "Reusing a verdict" in
-      # README.md.
+      # the default branch and the branch is up to date with it — which the
+      # step above answers, an answer it could not have counting as up to date.
+      # Right after it, and before anything that can fail (the step above
+      # always exits 0), so that it is in the list whatever the steps after it
+      # do. See "Reusing a verdict" in README.md.
       # A manual run is reusable only on a queue layer's `queue/*` branch,
       # whose checks diff against `origin/main` as a pull request's do: on any
       # other branch the `check:prose` guards compare the tree with itself
       # (`PROSE_DIFF_BASE` in style-check.yml), so its green is not a whole
       # verdict. README.md, "Reusing a verdict".
-      - name: "Verdict reusable by tree: ${{ case(github.event_name == 'pull_request', github.event.pull_request.base.ref == case(github.event.repository.default_branch != '', github.event.repository.default_branch, 'main'), github.event_name == 'workflow_dispatch', startsWith(github.ref, 'refs/heads/queue/'), true) }}"
-        run: echo 'Recorded in the step name above, for the reuse lookup of later runs.'
+      - name: 'Verdict reusable by tree: true'
+        if: >-
+          case(github.event_name == 'pull_request', github.event.pull_request.base.ref == case(github.event.repository.default_branch != '', github.event.repository.default_branch, 'main') && steps.branch_state.outputs.branch_up_to_date != 'false', github.event_name == 'workflow_dispatch', startsWith(github.ref, 'refs/heads/queue/'), true)
+        run: echo 'Recorded by this step having run, for the reuse lookup of later runs.'
 
-      - name: Check whether the branch is behind the base branch
-        id: branch_state
-        env:
-          GH_TOKEN: ${{ github.token }}
-          BASE_REF: ${{ github.event.pull_request.base.ref }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          # Every event that reaches here carries the repository, so the
-          # fallback is only there because an empty value would turn this gate
-          # off without saying so: no base branch would ever match it.
-          DEFAULT_BRANCH: ${{ case(github.event.repository.default_branch != '', github.event.repository.default_branch, 'main') }}
-        run: |
-          run_the_checks() {
-            echo "${1}"
-            echo 'branch_up_to_date=true' >>"${GITHUB_OUTPUT}"
-            exit 0
-          }
-
-          # The calls' stderr, apart from the stdout they parse ("Adding or
-          # changing a workflow" in .github/workflows/README.md).
-          errors="$(mktemp -p "${RUNNER_TEMP}")" || run_the_checks 'Could not create a temporary file, so the checks run.'
-
-          # `push` and `workflow_dispatch` are exempt, exactly as they are
-          # from the `skip-ci` gate: there is no pull request to be behind
-          # anything, and asking for the checks by hand from the Actions tab
-          # is asking for them regardless of the branch's state.
-          if [ "${GITHUB_EVENT_NAME}" != 'pull_request' ]; then
-            run_the_checks "Not a pull request event (${GITHUB_EVENT_NAME}): there is no base branch to be behind."
-          fi
-
-          # Only the default branch carries the strict policy, so only there
-          # does being behind block the merge and guarantee another run. The
-          # one other base treated alike is the branch of an open pull request
-          # from this repository — a stacked pull request, which gets its run
-          # when it is restacked or moved onto the default branch. A pull
-          # request onto any other branch is checked as it is: skipping it
-          # would wait for an update that nothing requires and may never come.
-          # See "The gate" in README.md.
-          if [ "${BASE_REF}" != "${DEFAULT_BRANCH}" ]; then
-            # `-X GET` with `-f` sends the fields as the query string, encoded,
-            # since a branch name is the pull request author's to choose.
-            if ! stacked_on="$(gh api -X GET "repos/${GITHUB_REPOSITORY}/pulls" -f state=open -f per_page=1 -f "head=${GITHUB_REPOSITORY_OWNER}:${BASE_REF}" --jq '.[0].number // ""' 2>"${errors}")"; then
-              run_the_checks "Could not ask whether ${BASE_REF} is an open pull request's branch, so the checks run: $(<"${errors}")"
-            fi
-
-            if [ -z "${stacked_on}" ]; then
-              run_the_checks "The base branch is ${BASE_REF}, not ${DEFAULT_BRANCH} nor an open pull request's branch: being behind it blocks nothing, so the checks run."
-            fi
-
-            echo "Stacked on #${stacked_on}, whose branch ${BASE_REF} is."
-          fi
-
-          # `behind_by` is what the pull request page turns into "This branch is
-          # out-of-date with the base branch": commits reachable from the base
-          # branch's tip but not from the head. Compared against the base
-          # branch by name, so the answer is about its tip right now rather
-          # than about `base.sha`, which is only as fresh as this event; and
-          # against the head by SHA, so a fork needs no special case — a pull
-          # request's head commit is readable from the base repository, its
-          # branch is not.
-          if ! behind_by="$(gh api "repos/${GITHUB_REPOSITORY}/compare/${BASE_REF}...${HEAD_SHA}" --jq '.behind_by' 2>"${errors}")"; then
-            run_the_checks "Could not compare ${BASE_REF} with ${HEAD_SHA}, so the checks run: $(<"${errors}")"
-          fi
-
-          case "${behind_by}" in
-            '' | *[!0-9]*)
-              run_the_checks "The compare API answered \"${behind_by}\", which is not a commit count, so the checks run."
-              ;;
-          esac
-
-          if [ "${behind_by}" -eq 0 ]; then
-            run_the_checks "The branch is up to date with ${BASE_REF}."
-          fi
-
-          echo 'branch_up_to_date=false' >>"${GITHUB_OUTPUT}"
-
-          if [ "${BASE_REF}" = "${DEFAULT_BRANCH}" ]; then
-            summary="The branch is ${behind_by} commit(s) behind ${BASE_REF} — \"out-of-date with the base branch\", which cannot be merged. Update the branch: the run after the update is the one whose result counts."
-          else
-            summary="The branch is ${behind_by} commit(s) behind ${BASE_REF}, the pull request it is stacked on, so its diff is not its own layer. Restack it: the run after that is the one whose result counts."
-          fi
-          echo "${summary}"
-          echo "${summary}" >>"${GITHUB_STEP_SUMMARY}"
-
-      # Before the checkout, because a reused verdict makes the diff question
-      # moot. Which runs are asked, and which verdicts are not reused, is in
+      # Which runs are asked, and which verdicts are not reused, is in
       # README.md under "Reusing a verdict".
       - name: Look for a verdict already reached on this tree
         id: reuse
-        if: steps.branch_state.outputs.branch_up_to_date != 'false'
         env:
           GH_TOKEN: ${{ github.token }}
           BASE_REF: ${{ github.event.pull_request.base.ref }}
@@ -255,8 +215,9 @@ jobs:
           # conclusion, each list cut to the time the other reaches, as
           # "Reusing a verdict" in README.md says and why. Runs still in
           # progress have no verdict, and a cancelled run's red aggregate is
-          # not one; a run can conclude `success` with its aggregate skipped (a
-          # branch behind main), which the job filter below takes care of.
+          # not one; a run can conclude `success` with its aggregate skipped
+          # (`skip-ci`, or `no_verdict`), which the job filter below takes care
+          # of.
           # Only whole lines of the form the `--jq` filter prints are read
           # from `listed` below.
           listed=''
@@ -340,10 +301,11 @@ jobs:
             fi
 
             # Only a run whose gate recorded its verdict as one about the tree
-            # (the first step of this job); a run from before that step
-            # existed recorded nothing, and is not reused.
+            # (the second step of this job, run rather than skipped); a run
+            # from before that step existed recorded nothing, and is not
+            # reused.
             if ! jobs="$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${run_id}/jobs?filter=latest&per_page=100" \
-              --jq 'select(any(.jobs[].steps[]?; .name == "Verdict reusable by tree: true"))
+              --jq 'select(any(.jobs[].steps[]?; .name == "Verdict reusable by tree: true" and .conclusion == "success"))
                 | .jobs[]
                 | select(.name == env.RESULT_JOB and (.conclusion == "success" or .conclusion == "failure"))
                 | "\(.completed_at)\t\(.conclusion)\t\(.html_url)"' 2>"${errors}")"; then
@@ -371,42 +333,3 @@ jobs:
           summary="${RESULT_JOB} already concluded \`${conclusion}\` on tree ${TREE_SHA}, the tree of ${HEAD_SHA} (${url}); that verdict is reused and the checks do not run again. Use \"Re-run all jobs\" to run them anyway."
           echo "${summary}"
           echo "${summary}" >>"${GITHUB_STEP_SUMMARY}"
-
-      # Everything below answers the diff question, and is worth nothing when
-      # the caller is going to skip on either answer above — so it is gated on
-      # both as well as on the scope, save for a caller that asked for the
-      # diff whatever the verdict.
-      - name: Checkout
-        id: checkout
-        if: >-
-          inputs.diff-scope != 'none' &&
-          steps.branch_state.outputs.branch_up_to_date != 'false' &&
-          (steps.reuse.outputs.reused_result == '' || inputs.diff-when-reused)
-        uses: actions/checkout@v7.0.1
-        with:
-          ref: ${{ case(github.event_name == 'pull_request', github.event.pull_request.head.sha, github.sha) }}
-          persist-credentials: false
-
-      # Node.js alone: the diff check reads the ignore list from
-      # tools/configs/gate-ignore-lists.json and needs no pnpm, store or
-      # install, which were most of this job's time.
-      - name: Set up Node.js
-        if: steps.checkout.outcome == 'success'
-        uses: $/.github/actions/setup
-        with:
-          pnpm: 'false'
-          install: 'false'
-
-      # Which base the diff is taken against — the pull request's own base,
-      # on a push to main what main pointed at before it, or else
-      # `origin/main` — the shallow fetch of it, and the check of `diff-scope`
-      # are in the script, `planDiffCheck`, which writes `should_run=` to
-      # `GITHUB_OUTPUT`.
-      - name: Check diff
-        id: check_diff
-        if: steps.checkout.outcome == 'success'
-        env:
-          BEFORE: ${{ github.event.before }}
-          BASE_REF: ${{ github.event.pull_request.base.ref }}
-          DIFF_SCOPE: ${{ inputs.diff-scope }}
-        run: node ./tools/scripts/cmd/workflow-steps.mts check-diff

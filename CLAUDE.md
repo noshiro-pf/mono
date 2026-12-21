@@ -115,7 +115,7 @@ harnesses, never a bundle, which `strict-lib:gen:packages` stamps back
 
 The pre-2026 monorepo plus standalone repositories imported before deletion;
 inventory in `docs/experimental-inventory.md`. Nothing here is installed, built
-or checked bar private pointers, and a diff touching only it skips the checks.
+or checked bar private pointers.
 
 - Do not add it to the workspace, and do not fix code here in unrelated work.
 - Importing into it and reviving from it follow `experimental/README.md`.
@@ -136,13 +136,10 @@ terminates. `build` and `doc` write untracked output. Consequences:
 - `test` and `fmt` are aliases for `check:test` and `fix:fmt`. Keep them, add
   no more.
 - Root guards live in two globbed namespaces, **chosen by what the guard
-  reads**: `check:prose:*` for documents and document-tool configuration
-  (runs in `style-check.yml`, whose gate ignores only `experimental/`), and
-  `check:root:*` for everything else (runs in `code-check.yml`, whose gate
-  drops `**.md`, `docs/` and style-tool configuration — a document guard
-  there is skipped by the very diff it judges). A new `check:root:*` or
-  `check:prose:*` script is in CI with no other wiring. `check:prose` must
-  stay buildless.
+  reads**: `check:prose:*` for documents and document-tool configuration (runs
+  in `style-check.yml`, which needs no build), and `check:root:*` for everything
+  else (runs in `code-check.yml`). A new `check:root:*` or `check:prose:*`
+  script is in CI with no other wiring. `check:prose` must stay buildless.
 
 Main entry points: `ws:build[:deps]`, `ws:gen`, `ws:check:types`, `ws:fix:lint`,
 `ws:check:test[:cov|:browser]`, `ws:check:e2e`, `ws:check:dist`,
@@ -181,10 +178,10 @@ and `.github/CODEOWNERS`.
 ## CI
 
 The design the workflows share is `.github/workflows/README.md`: triggers,
-concurrency, permissions, the gate and its ignore lists, the `*-result`
-aggregates, `skip-ci`, what a job that holds a key may do, and what a new
-workflow has to be wired to. A workflow's own comments say only what is
-particular to it. Here is only what a session has to act on.
+concurrency, permissions, the gate, the `*-result` aggregates, `skip-ci`, what a
+job that holds a key may do, and what a new workflow has to be wired to. A
+workflow's own comments say only what is particular to it. Here is only what a
+session has to act on.
 
 - **The required contexts** (`repo-settings/rulesets/main.json`) are the seven
   `*-result / result` aggregates, the `no-skip-ci-label` status,
@@ -207,11 +204,9 @@ particular to it. Here is only what a session has to act on.
 - **A tree already checked is not checked again** — after a rebase that
   changes no content, on another pull request, on `main` — failure included.
   Re-examine a reused failure with "Re-run all jobs", not "Re-run failed jobs".
-- **A branch behind `main` runs nothing**; the update re-runs everything. A
-  stacked one behind the pull request below it is the same, until restacked.
-- **A diff a workflow does not read skips it**, by the ignore lists in
-  `tools/configs/gate-ignore-lists.json`; what may go on one is in the
-  README. Adding a path wrongly fails nothing.
+- **Only `skip-ci` skips a check**, on any base (stacked layers too), whatever
+  the diff and however far behind; a branch behind `main` merges only once
+  updated. `verify-published-result` also skips when the npm pins did not move.
 
 ## Spell checking
 

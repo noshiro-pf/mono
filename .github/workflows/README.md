@@ -103,9 +103,8 @@ on:
   the same tree reuses, and a red one is the signal that a bypass merge landed
   something broken.
 - **`workflow_dispatch`** is how the checks are asked for from the Actions tab.
-  Such a run is exempt from every gate: there is no pull request to be behind
-  anything, and no verdict is reused. A queue that checks pull requests ahead of
-  their turn (`unblock-prs`'s `speculate`) stacks them on `main`, one commit
+  No verdict is reused for such a run. A queue that checks pull requests ahead
+  of their turn (`unblock-prs`'s `speculate`) stacks them on `main`, one commit
   each, each layer on a branch of its own, and dispatches the check workflows on
   each layer. Such a run diffs against `origin/main`, as a pull request's does,
   so that its verdict is a whole one about the layer's tree, reused by the pull
@@ -115,15 +114,14 @@ on:
   branch cancels the first. The prefix is reserved for the queue by
   `repo-settings/rulesets/queue-branches.json` (and kept free of tags by
   `queue-tags.json`). The check workflows take no input
-  (`check:root:dispatch-inputs`). The gate diffs a manual run as it always has:
-  on `main` it runs everything, elsewhere against `origin/main`. On a `queue/*`
-  branch the codemod and the `check:prose` guards diff against `origin/main`
-  too, as for a pull request; on any other manual run the codemod runs in full
-  and the guards compare the tree with itself, so such a run leaves no verdict
-  to reuse (see "Reusing a verdict").
+  (`check:root:dispatch-inputs`). On a `queue/*` branch the codemod and the
+  `check:prose` guards diff against `origin/main` too, as for a pull request; on
+  any other manual run the codemod runs in full and the guards compare the tree
+  with itself, so such a run leaves no verdict to reuse (see "Reusing a
+  verdict").
 - **No `paths` filter.** A workflow a path filter skips reports no status at
   all, and a required context that never arrives blocks the merge forever.
-  The diff question is answered by the gate, after the workflow has started.
+  A check workflow runs on every diff (see "The gate").
   `link-check.yml` carries one because it reports no required context:
   whether an external URL answers is not a property of the tree.
 
@@ -220,10 +218,10 @@ Grants that recur:
 ```
 
 The branch tip, not the merge commit GitHub synthesises for a `pull_request`
-event. The checks assert properties of the branch itself, the merge ref does
-not even exist while the pull request has a conflict, and the gate's diff has
-to be the diff the checks then run against. On a `push` or
-`workflow_dispatch` run this falls back to the event's own commit.
+event. The checks assert properties of the branch itself, the merge ref does not
+even exist while the pull request has a conflict, and the checks that read only
+the change diff from the base to this commit. On a `push` or `workflow_dispatch`
+run this falls back to the event's own commit.
 
 `persist-credentials: false` on every checkout: otherwise the job's token stays
 in `.git/config` for every later step, the dependency tree included, to read.
@@ -274,16 +272,15 @@ place those action pins are written, rather than every job that takes the steps.
   pins and the lockfile"), so `gh actions-lock` refuses one that uses any. A
   `$/` one is read at the commit the workflow runs from, and its own pins are
   locked like a workflow's.
-- **The install is `tools/scripts/cmd/workflow-steps.mts install`**, which
-  also checks that each boolean input is `true` or `false`: a misspelt one
-  would otherwise read as `false`. The script is read later still, after
-  `setup-node` has run pnpm for its cache, and that is safe for a different
-  reason: the step goes on to run `pnpm install`, so whatever could have
-  rewritten the script runs there anyway, with the same reach. The same
-  script's `check-diff` is `check-gates.yml`'s diff step, for the same
-  reason. A step that must not trust the tree, such as the path check in
-  `pnpm-update.yml`'s `commit` job, stays inline; the script's header says
-  which steps may move there, and on which Node it has to run.
+- **The install is `tools/scripts/cmd/workflow-steps.mts install`**, which also
+  checks that each boolean input is `true` or `false`: a misspelt one would
+  otherwise read as `false`. The script is read later still, after `setup-node`
+  has run pnpm for its cache, and that is safe for a different reason: the step
+  goes on to run `pnpm install`, so whatever could have rewritten the script
+  runs there anyway, with the same reach. A step that must not trust the tree,
+  such as the path check in `pnpm-update.yml`'s `commit` job, stays inline; the
+  script's header says which steps may move there, and on which Node it has to
+  run.
 - **The install reuses pnpm's lockfile verification.** pnpm verifies the
   lockfile against the supply-chain policies of `pnpm-workspace.yaml` and
   records the result on the machine; the action caches that record (unless the
@@ -314,13 +311,10 @@ place those action pins are written, rather than every job that takes the steps.
 
 ### The gate: `check-gates.yml`
 
-The two questions each check workflow has to answer before it is worth booting
-a matrix: is the pull request's branch up to date with the base branch, and
-does its diff touch anything the workflow reads? A third follows from the
-first: has an earlier run already reached a verdict on this tree? One
-reusable job answers all three, once per workflow run, and the caller turns
-the answers into job-level `if`s, the only thing that skips a job before a
-runner boots.
+One question each check workflow asks before it is worth booting a matrix:
+has an earlier run already reached a verdict on this tree? One reusable job
+answers it, once per workflow run, and the caller turns the answer into
+job-level `if`s, the only thing that skips a job before a runner boots.
 
 The caller's side:
 
@@ -333,9 +327,7 @@ gates:
     permissions:
         actions: read
         contents: read
-        pull-requests: read
     with:
-        diff-scope: code # or runtime, benchmark, style, strict-lib, none
         result-job: code-check-result / result
 
 the-work:
@@ -343,133 +335,80 @@ the-work:
     if: >-
         !cancelled() &&
         (github.event_name != 'pull_request' || !contains(github.event.pull_request.labels.*.name, 'skip-ci')) &&
-        needs.gates.outputs.branch_up_to_date != 'false' &&
-        needs.gates.outputs.should_run != 'false' &&
         needs.gates.outputs.reused_result == ''
 ```
 
-Four states skip the work, and each skips the whole job before a runner is
-booted, since a job-level `if` is evaluated by GitHub itself:
+**`skip-ci` is the one state that holds a check workflow.** The label arrives in
+the event payload, so this costs nothing, and it is on the `gates` job as well
+so that a labelled pull request boots no runner. Being a draft is deliberately
+not such a state. Nothing else of this repository's skips a check: a pull
+request onto any base, a stacked layer included, runs every check workflow on
+every event that reaches it, whether or not its branch is behind its base and
+whatever paths its diff touches. That is what lets a stack be checked whole,
+every layer green, before any of it merges. What GitHub itself decides stays as
+it is: the triggers' event types, a workflow's `paths:` filter
+(`link-check.yml`), and cancelling a run a newer one in the same concurrency
+group replaces.
 
-- **`skip-ci` on the pull request.** The label arrives in the event payload,
-  so this costs nothing, and it is on the `gates` job as well so that a
-  labelled pull request boots no runner in a check workflow. Being a draft is
-  deliberately not one of these states.
-- **A branch behind `main`**, the state the pull request page calls "This
-  branch is out-of-date with the base branch". Such a branch cannot be
-  merged: the ruleset's `strict_required_status_checks_policy` requires the
-  checks to pass on a head that already contains `main`'s tip, and updating
-  the branch fires `synchronize` and runs everything again on the commit that
-  will actually be merged. A run before that update is a run whose result
-  nothing can use. Only the default branch carries the strict policy. The one
-  other base treated alike is a **stacked** pull request's: the branch of
-  another open pull request here. Behind it, the layer's diff carries the old
-  commits of the one below, and the run that counts comes when it is
-  restacked (`unblock-prs` does it when it moves the layer below) or moved
-  onto `main` when that layer merges. A pull request onto any other branch is
-  checked as it is.
-- **A diff that touches nothing the workflow reads**, decided by
-  `workflow-steps.mts check-diff` against one of the three ignore lists in
-  `tools/configs/gate-ignore-lists.json`, which it reads with Node.js alone, so
-  that the job needs nothing installed. A list holds patterns of the shapes
-  `matchesGatePattern` names, and the step fails on a file of any other shape
-  rather than reading it some way of its own. `check-changed` reads the `code`
-  list from the same file. `pnpm run z:check-should-run --scope <list>` on a
-  branch up to date with its base gives the gate's answer.
-  A deleted file counts, and a renamed one by both names, so that a diff that
-  only deletes code, or moves it onto a pattern, still runs the checks. The diff
-  is against the pull request's own base, so a stacked layer is judged on its
-  own changes; the layers below are judged on their own pull requests, and once
-  they merge the layer's diff against `main` is the same set of changes.
-- **A verdict already reached on this tree**, which the work would only
-  repeat.
+A reused verdict is not a skip: the work does not run again, but the aggregate
+reports the verdict reached on the same tree, green or red (see "Reusing a
+verdict").
 
-The skipped conclusion satisfies a required status check in every case, so
-each needs something else to hold the merge, and each has one. Behind:
-the ruleset. `skip-ci`: the `no-skip-ci-label` status, and, in the seconds
-before it turns `pending`, the verdict the label event leaves in place (see
-"A label event under `skip-ci`"). Nothing relevant in
-the diff: nothing would have read those paths anyway, which is the one case
-where "not checked" is the right answer. A reused verdict: the aggregate
-reports that verdict rather than `skipped`.
+Three consequences:
 
-A stacked pull request is the exception, and on purpose: no ruleset covers
-its base, so nothing its checks report holds anything, skipped or not. What
-keeps a layer from merging into the one below is that nothing arms it —
-`open-pr` arms nothing, and `unblock-prs` arms a pull request only when it
-picks it, which a layer is only once GitHub has moved it onto `main`, where
-the ruleset applies. A ruleset for stacked bases
-would not do better: its required checks and its pull request rule both apply
-to pushes, and a layer's branch is force-pushed every time it is amended or
-restacked. `repo-settings/README.md` records the same decision.
+- **A branch behind `main` is checked as it stands.** It still cannot merge:
+  the ruleset's `strict_required_status_checks_policy` requires the checks to
+  pass on a head that already contains `main`'s tip, so the update runs them
+  again. A run made while behind executes the workflow files of the head merged
+  into `main`, not the head's own, so the gate asks whether the branch is behind
+  to record that run's verdict as not reusable.
+- **A check that reads only the change diffs against the merge base** when the
+  branch is behind its base: the gate's `diff_base` output, which
+  `fix:codemod:affected`, the `check:prose` guards and the failure report of
+  `z:check-changed-gap` take over the base's tip. A two-dot diff against the tip
+  would count the base's own later changes as the pull request's.
+- **A stacked layer is checked on its own base.** No ruleset covers that base,
+  so nothing its checks report holds anything. What keeps a layer from merging
+  into the one below is that nothing arms it — `open-pr` arms nothing, and
+  `unblock-prs` arms a pull request only when it picks it, which a layer is only
+  once GitHub has moved it onto `main`, where the ruleset applies. A ruleset for
+  stacked bases would not do better: its required checks and its pull request
+  rule both apply to pushes, and a layer's branch is force-pushed every time it
+  is amended or restacked. `repo-settings/README.md` records the same decision.
 
-**A job downstream of a gate reads `!cancelled()` and `!= 'false'`, never
-`== 'true'`.** A gate that failed to answer leaves its output empty and then
-fails open: the work runs, which costs a CI run, where failing closed would
-skip every check on the pull request while reporting the required ones as
-satisfied. `!cancelled()` is also what lets a job follow a `needs` that did
-not succeed, since without it the job is skipped whenever any job it needs
-did not.
+`verify-published-packages.yml` keeps one question of its own, whether the pins
+changed, and its "no" skips its aggregate through its job's `no_verdict` output
+(see "Reusing a verdict" and "The aggregate job"). The packages it installs are
+npm's, not the branch's, so with the pins unchanged it would judge only what the
+registry already holds, and a release that went out broken would turn every pull
+request red alike.
+
+**A job downstream of the gate reads `!cancelled()` and `== ''`.** A gate that
+failed to answer leaves its output empty and the work runs, which costs a CI
+run, where failing closed would skip every check on the pull request while
+reporting the required ones as satisfied. `!cancelled()` is also what lets a job
+follow a `needs` that did not succeed, since without it the job is skipped
+whenever any job it needs did not.
 
 **A gate is a job-level `if`**, so a step added inside a gated job needs no
 condition of its own.
 
 #### The ignore lists
 
-The lists are JSON (`tools/configs/gate-ignore-lists.json`) and can carry no
-comment of their own, so what they mean is here:
+`tools/configs/gate-ignore-lists.json` no longer gates CI. `check-changed` reads
+its `code` list, less its `!` exceptions, to leave a package's type check and
+tests out of a diff that touches only that package's documents, and
+`pnpm run z:check-should-run --scope <list>` answers what a list says of a diff.
+The other lists (`runtime`, `benchmark`, `style`, `strict-lib`) gated their
+workflows and are kept, with the guards that hold them in step
+(`check:root:test-documents`, `workflow-steps.test.mts`), until they are pruned:
 
-- **A path goes on a list only when no command that workflow runs reads it.**
-  `articles/` is not on the style list because Prettier formats it; `**.md`
-  is not on the strict-lib list because the changelogs are copied into the
-  bundles. Adding a path wrongly fails nothing; it makes the workflow skip a
-  diff it was the one thing meant to judge.
 - **An entry after a `!` is an exception**: a file it matches counts, whatever
-  other entry of the same list matches it, and wherever in the list it stands.
-  Unlike a `.gitignore`, order means nothing.
-- **`code`** (`code-check.yml`) drops `experimental/`, `docs/`, `**.md`,
-  `**.txt` and the style tools' configuration, except under `apps/*/src/`
-  (`!apps/*/src/`). A page there is what an app builds, and its e2e checks (that
-  a Japanese table fits as its English one does, say) run in `code-check.yml`
-  alone, so a diff touching only that page is the one they judge.
-- **`runtime`** (`node-version-compatibility.yml`) and **`benchmark`**
-  (`synstate-benchmark.yml`) ignore what `code` does, with exceptions of their
-  own. Those workflows run the packages' code on each Node.js and measure it.
-  An app's page goes through that app's build, which `ws:build` runs there too,
-  but nothing in it depends on the Node.js version and `code-check.yml` builds
-  it, so neither takes `apps/*/src/` back. `benchmark` takes back
-  `apps/synstate-docs/src/data/` alone: the benchmark judges the tables there
-  against its baseline, so a diff of the tables alone is one it has to see. The
-  ignore entries are written out in each list, and `workflow-steps.test.mts`
-  fails when they differ from `code`'s, so an entry added to one goes in the
-  others.
+  other entry of the same list matches it.
 - **`code` and `runtime` take back each Markdown document a unit test reads**,
-  as `!` entries naming the document: unit tests run in `code-check.yml` and
-  `node-version-compatibility.yml` alone, so a diff of the document alone is the
-  one the test judges, and skipped, the test would fail on the next pull request
-  that touched code. `benchmark` does not, since the benchmark reads none of
-  them. `check:root:test-documents` finds each test whose `readFile` call names
-  a `.md` path, and holds those tests to the table in
-  `tools/scripts/cmd/check-test-documents.mts` and each document of the table to
-  an exception naming it in both lists. Each `.md` exception of the lists has to
-  name a document of the table.
-  `tools/scripts/cmd/check-changed/plan.test.mts` holds that check-changed runs
-  each test for a diff of its document alone.
-- **`style`** (`style-check.yml`) drops `experimental/` and nothing else: its
-  matrix checks markdown, `ws:doc` regenerates the package READMEs, and
-  `ws:check:ext` globs every file under the directories it is given, so `code`
-  would skip that workflow exactly when it should fail. This is why a guard
-  whose input is a document is a `check:prose:*` script run there, and a
-  `check:root:*` script, run in `code-check.yml`, is skipped by the very diff it
-  judges (see "Commands" in `CLAUDE.md`).
-- **`strict-lib`** (`strict-lib-gen.yml`) is a list of its own; the workflow
-  explains each entry.
-- **`none`** (`verify-published-packages.yml`) skips the diff question
-  altogether, for a workflow that gates itself in shell; the gate then costs
-  a few API calls and no checkout. That workflow's own "nothing relevant"
-  has to skip its aggregate as `should_run: false` does, which its job's
-  `no_verdict` output does (see "Reusing a verdict" and "The aggregate
-  job").
+  as `!` entries naming the document, and `runtime` and `benchmark` ignore what
+  `code` does. `check:root:test-documents` and `workflow-steps.test.mts` fail
+  when they drift apart.
 
 #### Reusing a verdict
 
@@ -495,9 +434,9 @@ content does not. Such runs are common:
 - the squash commit a merge makes on `main`, whose tree is the up-to-date
   head's (see "Triggers").
 
-The lookup happens on a `pull_request` onto the default branch whose branch is
-up to date with it (an earlier run made while the branch was behind has a
-skipped aggregate and is not a verdict), and on a `push` to the default branch.
+The lookup happens on a `pull_request` onto the default branch and on a `push`
+to the default branch. A run made while the branch was behind `main` recorded
+its verdict as not reusable (see below), so it is not among the candidates.
 The candidates are runs of every event, since a pull request's verdict is what a
 push to `main` reuses, and a dispatched queue layer's is what the pull request
 rebased onto `main` reuses: the calling workflow's latest 100 successful runs
@@ -525,14 +464,13 @@ pull request's do, so its verdicts need no such care, and the queue deletes none
 of them (`unblock-prs`, step 3b in
 `libs/pr-merge-queue/src/unblock-prs/README.md`).
 
-**A verdict has to be a function of the tree.** That is what makes reusing it
-by tree sound, and it is why a job whose result also depends on what it was
+**A verdict has to be a function of the tree.** That is what makes reusing it by
+tree sound, and it is why a job whose result also depends on what it was
 compared with must not leave a verdict for that case.
 `verify-published-packages.yml` verifies only when the pins differ from its
-base, so "the pins did not move" skips its aggregate, the same answer the
-gate's `should_run: false` gives. A `success` there would say "nothing to
-verify against this base", and handed to a tree whose base differs — a revert
-back to older pins, say — it would pass pins nobody verified.
+base, so "the pins did not move" skips its aggregate. A `success` there would
+say "nothing to verify against this base", and handed to a tree whose base
+differs — a revert back to older pins, say — it would pass pins nobody verified.
 
 Deliberately not reused:
 
@@ -542,18 +480,19 @@ Deliberately not reused:
 - a run on a fork's branch: with the tree as the key a verdict travels to
   other pull requests and to `main`, and one reached on a branch outside
   this repository is not one to hand on;
-- a run of a pull request onto a branch other than the default one. Such a
-  run executes the workflow files of its head merged into that base, and
-  the gate lets it run while behind, so its verdict is not one about the
-  head's tree. What the base was is recorded when the run happens, in the
-  name of the gate's first step (`Verdict reusable by tree: true|false`),
-  which the lookup reads back from the run's jobs; the runs API's
-  `pull_requests` cannot say it, since it describes the pull requests open
-  on that head now, after any retargeting, and is empty once they close. A
-  run from before the step existed recorded nothing and is not reused;
+- a run of a pull request onto a branch other than the default one, or onto the
+  default one while its branch is behind it. Such a run executes the workflow
+  files of its head merged into that base, so its verdict is not one about the
+  head's tree. What the base was, and whether the branch was behind `main`, is
+  recorded when the run happens, by the gate's second step
+  (`Verdict reusable by tree: true`) having run rather than been skipped by its
+  `if`, which the lookup reads back from the run's jobs; the runs API's
+  `pull_requests` cannot say it, since it describes the pull requests open on
+  that head now, after any retargeting, and is empty once they close. A run from
+  before the step existed recorded nothing and is not reused;
 - a manual run on any branch but a queue layer's `queue/*`, `main` included:
   its `check:prose` guards compare the tree with itself, so its green is not a
-  whole verdict. The same step name records it;
+  whole verdict. The same step records it;
 - anything when this is a re-run (`run_attempt` > 1) or a
   `workflow_dispatch`. "Re-run all jobs" and `workflow_dispatch` are how a
   person asks for the checks to actually run. "Re-run failed jobs" is not
@@ -608,9 +547,9 @@ entries.
 
 #### Why a workflow of its own
 
-The answers need a checkout (the gate is a program, not a glob match), so they
-cannot live in a job-level `if`, which GitHub evaluates from the event payload
-alone; hence a job that computes them and a caller that reads its outputs.
+The answer needs API calls, so it cannot live in a job-level `if`, which GitHub
+evaluates from the event payload alone; hence a job that computes it and a
+caller that reads its outputs.
 `workflow_call` rather than the same shell copied into each workflow, because
 there is one answer to give and one place to change it.
 
@@ -665,12 +604,12 @@ blocking forever. So the caller carries `if: always()` and nothing else (the
 exceptions are named below), and `check-result.yml`'s job-level `if` holds the
 skips that are not failures:
 `skip-ci` (on a `pull_request` event only: under `lint-pull-request.yml`'s
-`pull_request_target` a run that reaches the job judges under the label), a
-branch behind `main`, `should_run: false`, and any need that outputs
-`no_verdict: 'true'` (`verify-published-packages.yml`, whose job answers the
-diff question itself). They are job-level on purpose: the aggregate then reports
-`skipped`, grey and satisfying the required check, rather than red, and boots no
-runner. Something else holds the merge in each case (see "The gate").
+`pull_request_target` a run that reaches the job judges under the label) and any
+need that outputs `no_verdict: 'true'` (`verify-published-packages.yml`, whose
+job answers whether the pins changed). They are job-level on purpose: the
+aggregate then reports `skipped`, grey and satisfying the required check, rather
+than red, and boots no runner. Something else holds the merge in each case (see
+"The gate").
 That `if` starts with `always()` too, because a called job with no status
 function carries an implicit `success()`, and a cancelled run would then read
 `skipped` rather than red.
@@ -885,7 +824,7 @@ with a checkout, it is also where a `package.json` or lockfile under
 
 Three workflows run on `pull_request_target` rather than `pull_request`:
 `skip-ci-label.yml`, `lint-pull-request.yml` and `code-owners.yml`. It runs the
-workflow file as it exists on the base branch, and its token is the base
+workflow file as it exists on the default branch, and its token is the base
 repository's whatever the head is. Under `pull_request` the file that runs is
 the one on the pull request's own head, so the branch a check is deciding about
 would be the branch supplying the decision; and a run from a fork gets a
@@ -895,7 +834,32 @@ The usual hazard, a writable token in a job that runs the branch's code, is
 answered the same way in all three: **the job checks nothing out from the pull
 request and executes nothing from its tree.** It reads the pull request from the
 event payload or through the API, and runs only its own `run:` blocks, which the
-event resolved from the base branch. A step added to any of them keeps to this.
+event resolved from the default branch. A step added to any of them keeps to
+this.
+
+**The copy that runs is the default branch's.** Since 2025-12-08 GitHub takes a
+`pull_request_target` workflow, and `GITHUB_REF` / `GITHUB_SHA`, from the
+default branch whatever the pull request's base is. A change to any of the three
+takes effect only once it is on `main`, for every pull request at once; a pull
+request that changes one is judged by the copy on `main`.
+
+### The Actions policy that lets them run
+
+Since 2026-12-02 GitHub blocks `pull_request_target` in a public repository
+unless an Actions event policy allows it. A blocked run fails at startup with no
+job run, so the three contexts above are never reported and no pull request can
+merge (#4535). The repository's policy `allow pull_request_target` (Settings →
+Actions → Policies, declared in `repo-settings/actions-policies/`) allows the
+event for these three files and nothing else: its `workflow_path` condition
+names them, and its one rule, `restrict_action_events`, allows
+`pull_request_target` alone. It restricts no actor, since what keeps the three
+safe is that they run nothing from the pull request, whoever opened it.
+
+- **A new `pull_request_target` workflow needs its path added to the policy**,
+  once it keeps to the rule above. Until then every run of it fails at startup.
+- **`check-result.yml` is left out**, though `lint-pull-request.yml` calls it.
+  The check workflows call it on `pull_request` too, and the policy's rule would
+  hold every run of a workflow it names to `pull_request_target`.
 
 ## Jobs that hold a key
 
@@ -1054,11 +1018,10 @@ Nothing checks this; a review does.
   context added to `repo-settings/rulesets/main.json`, or it runs and blocks
   nothing; a new matrix entry needs nothing. `repo-settings/README.md` has
   that, renaming a context, and the bypass.
-- **A check workflow calls `check-gates.yml`** with the caller shape above,
-  picks its `diff-scope`, and ends in a call to `check-result.yml` (see "The
-  aggregate job"). Its verdict is reused by tree, so a result that depends on
-  anything else must skip the aggregate with `no_verdict` rather than
-  conclude (see "Reusing a verdict").
+- **A check workflow calls `check-gates.yml`** with the caller shape above and
+  ends in a call to `check-result.yml` (see "The aggregate job"). Its verdict is
+  reused by tree, so a result that depends on anything else must skip the
+  aggregate with `no_verdict` rather than conclude (see "Reusing a verdict").
 - **Local guards that read this directory**: `check:root:actionlint`,
   `check:root:ci-commands`, `check:root:workflow-event-name`,
   `check:root:node-support`, `check:root:restart-unblock-prs-paths`,

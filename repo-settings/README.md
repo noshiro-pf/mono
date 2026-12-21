@@ -1,7 +1,8 @@
 # repo-settings
 
 このリポジトリの GitHub 設定を JSON で宣言してある。読むのは
-[`github-settings-as-code`](../libs/github-settings-as-code/README.md) で、
+[`github-settings-as-code`](../libs/github-settings-as-code/README.md)
+（ `actions-policies/` を除く。下の節）で、
 コマンドと対象ファイルの対応はそちらの README にある。個別の宣言に付く注記は
 その隣（ `variables/README.md` ）に置く。
 
@@ -21,6 +22,17 @@
 追いついたその pull request のブランチから `pnpm run repo-settings:apply rulesets`
 を実行して、 GitHub が付けた id を同じ pull request に入れる。 `apply` は既存の id に無いものを作成してファイルを書き戻すので、
 `id: 0` のまま `main` に入ると、次の `apply` がもう一度作ろうとする。
+
+## actions-policies
+
+`actions-policies/*.json` は Settings > Actions > Policies のポリシーの宣言で、
+**`github-settings-as-code` はまだ読まない。** `apply` も `backup` もこの
+ディレクトリに触れないので、GitHub 側を変えたらここも手で合わせる。対応する
+REST API（`/repos/{owner}/{repo}/actions/policies`）は `@octokit/openapi-types`
+30 から型に入っていて、29 に据え置いているあいだは CLI の対象に足せない。
+
+`allow-pull-request-target.json` が何を許し、なぜ 3 ファイルだけなのかは
+`.github/workflows/README.md` の「`pull_request_target`」にある。
 
 ## environments
 

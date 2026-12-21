@@ -150,7 +150,7 @@ export const collectGroupViolations = (
       ...mismatch(
         'Under `skip-ci`, these judge',
         where(true, (row) => row.judges),
-        'edited (title), opened',
+        'edited (title), opened, reopened',
       ),
       ...mismatch(
         'Under `skip-ci`, these are idle',
@@ -266,11 +266,11 @@ const CHECK_RESULT = '.github/workflows/check-result.yml';
 
 /**
  * `check-result.yml`'s `result` job's `if`, whitespace collapsed: run on a
- * cancel, the `skip-ci` skip scoped to `pull_request`, and gate clauses that a
- * caller with no `gates` passes.
+ * cancel, the `skip-ci` skip scoped to `pull_request`, and the `no_verdict`
+ * clause that a caller whose needs output none passes.
  */
 const RESULT_CONDITION =
-  "always() && (github.event_name != 'pull_request' || !contains(github.event.pull_request.labels.*.name, 'skip-ci')) && fromJSON(inputs.needs).gates.outputs.branch_up_to_date != 'false' && fromJSON(inputs.needs).gates.outputs.should_run != 'false' && !contains(fromJSON(inputs.needs).*.outputs.no_verdict, 'true')";
+  "always() && (github.event_name != 'pull_request' || !contains(github.event.pull_request.labels.*.name, 'skip-ci')) && !contains(fromJSON(inputs.needs).*.outputs.no_verdict, 'true')";
 
 /**
  * Skipped exactly when its needs are, and run on a failure or a cancel, so that

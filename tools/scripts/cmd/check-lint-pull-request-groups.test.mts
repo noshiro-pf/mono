@@ -29,13 +29,13 @@ describe(collectGroupViolations, () => {
 
   test('fails a judging event put in the idle group', async () => {
     const violations = await violationsWith(
-      "!(github.event.action == 'opened' ||\n          (github.event.action",
+      "!(github.event.action == 'opened' ||\n          github.event.action == 'reopened' ||\n          (github.event.action",
       '!((github.event.action',
     );
 
     assert.deepStrictEqual(violations, [
-      'Under `skip-ci`, these are idle edited, labeled, opened, synchronize, unlabeled, where it should be edited, labeled, synchronize, unlabeled',
-      'These judge in the idle group opened, where it should be none',
+      'Under `skip-ci`, these are idle edited, labeled, opened, reopened, synchronize, unlabeled, where it should be edited, labeled, synchronize, unlabeled',
+      'These judge in the idle group opened, reopened, where it should be none',
     ]);
   });
 
@@ -46,7 +46,7 @@ describe(collectGroupViolations, () => {
     );
 
     assert.deepStrictEqual(violations, [
-      'Under `skip-ci`, these judge edited (title), labeled, opened, where it should be edited (title), opened',
+      'Under `skip-ci`, these judge edited (title), labeled, opened, reopened, where it should be edited (title), opened, reopened',
       'These judge in the idle group labeled, where it should be none',
     ]);
   });
@@ -71,7 +71,7 @@ describe(collectGroupViolations, () => {
     );
 
     assert.deepStrictEqual(violations, [
-      'These run in a group of their own that is not idle edited, edited (title), labeled, opened, synchronize, unlabeled, where it should be none',
+      'These run in a group of their own that is not idle edited, edited (title), labeled, opened, reopened, synchronize, unlabeled, where it should be none',
     ]);
   });
 
@@ -101,11 +101,11 @@ describe(collectGroupViolations, () => {
   test('asks where a new trigger goes under the label', async () => {
     const violations = await violationsWith(
       '      - opened\n',
-      '      - opened\n      - reopened\n',
+      '      - opened\n      - ready_for_review\n',
     );
 
     assert.deepStrictEqual(violations, [
-      'Under `skip-ci`, these are idle edited, labeled, reopened, synchronize, unlabeled, where it should be edited, labeled, synchronize, unlabeled',
+      'Under `skip-ci`, these are idle edited, labeled, ready_for_review, synchronize, unlabeled, where it should be edited, labeled, synchronize, unlabeled',
     ]);
   });
 

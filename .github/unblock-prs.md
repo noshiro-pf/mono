@@ -99,13 +99,11 @@ stop and ask.
   through the copies a `pnpm install` puts in `node_modules`, and the generator
   ends with one, which copies what it wrote; so a tree put back by hand after it
   needs `pnpm install --frozen-lockfile` again before them.
-- `code-check` jobs gate on the `code` list of
-  `tools/configs/gate-ignore-lists.json`, `node-version-compatibility` jobs on
-  its `runtime` list, and `style-check` jobs on its `style` list
-  (`pnpm run z:check-should-run --scope <list>` answers as the gate does); each
-  diffs against `origin/main`. A job that reports green having skipped its steps
-  is expected on a docs-only branch (or, for every workflow, an
-  `experimental/`-only one), not a problem to chase.
+- Every check job runs on every diff; only `skip-ci` skips one, save
+  `verify-published`, which reports green with its steps skipped when the npm
+  pins did not change. Work jobs left skipped (grey) under a green or red
+  aggregate are a reused verdict: the `gates` job's summary links the run it
+  came from. Neither is a problem to chase.
 
 `grep ELIFECYCLE` in a job log names the command that actually failed.
 

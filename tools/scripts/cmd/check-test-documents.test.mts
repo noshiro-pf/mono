@@ -135,8 +135,8 @@ describe(findTestDocumentViolations, () => {
         lists,
       }),
       [
-        'libs/b/docs/b.md, which libs/b/src/b.test.mts reads, has no exception "!libs/b/docs/b.md" in the `code` list of tools/configs/gate-ignore-lists.json, so a diff of it alone runs no unit test: add it.',
-        'libs/b/docs/b.md, which libs/b/src/b.test.mts reads, has no exception "!libs/b/docs/b.md" in the `runtime` list of tools/configs/gate-ignore-lists.json, so a diff of it alone runs no unit test: add it.',
+        'libs/b/docs/b.md, which libs/b/src/b.test.mts reads, has no exception "!libs/b/docs/b.md" in the `code` list of tools/configs/gate-ignore-lists.json: add it, so that the lists stay in step (see "The ignore lists" in .github/workflows/README.md).',
+        'libs/b/docs/b.md, which libs/b/src/b.test.mts reads, has no exception "!libs/b/docs/b.md" in the `runtime` list of tools/configs/gate-ignore-lists.json: add it, so that the lists stay in step (see "The ignore lists" in .github/workflows/README.md).',
       ],
     );
   });
@@ -154,7 +154,7 @@ describe(findTestDocumentViolations, () => {
         },
       }),
       [
-        'libs/a/README.md, which libs/a/src/a.test.mts reads, has no exception "!libs/a/README.md" in the `runtime` list of tools/configs/gate-ignore-lists.json, so a diff of it alone runs no unit test: add it.',
+        'libs/a/README.md, which libs/a/src/a.test.mts reads, has no exception "!libs/a/README.md" in the `runtime` list of tools/configs/gate-ignore-lists.json: add it, so that the lists stay in step (see "The ignore lists" in .github/workflows/README.md).',
         'The `runtime` list of tools/configs/gate-ignore-lists.json has "!libs/a/**/*.md", which names no document of TEST_DOCUMENTS: remove it.',
       ],
     );

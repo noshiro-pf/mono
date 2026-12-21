@@ -13,8 +13,7 @@ on:
           `toJSON(needs)` of the calling job, which names `gates` (the
           check-gates.yml job), where the workflow has one, and the jobs
           that do the work. Every need but `gates` has to succeed. A need
-          that outputs `no_verdict: 'true'` skips this job, as the gate's
-          `should_run: false` does.
+          that outputs `no_verdict: 'true'` skips this job.
         type: string
         required: true
 
@@ -40,8 +39,6 @@ jobs:
     if: >-
       always() &&
       (github.event_name != 'pull_request' || !contains(github.event.pull_request.labels.*.name, 'skip-ci')) &&
-      fromJSON(inputs.needs).gates.outputs.branch_up_to_date != 'false' &&
-      fromJSON(inputs.needs).gates.outputs.should_run != 'false' &&
       !contains(fromJSON(inputs.needs).*.outputs.no_verdict, 'true')
     runs-on: ubuntu-latest
     permissions: {}

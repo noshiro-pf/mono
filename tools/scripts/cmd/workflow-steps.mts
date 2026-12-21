@@ -15,7 +15,7 @@ import type { ReadonlyRecord } from 'ts-type-forge';
  *
  * ```sh
  * node ./tools/scripts/cmd/workflow-steps.mts install     # .github/actions/setup
- * node ./tools/scripts/cmd/workflow-steps.mts check-diff  # check-gates.yml
+ * node ./tools/scripts/cmd/workflow-steps.mts check-diff  # no workflow now
  * node ./tools/scripts/cmd/workflow-steps.mts should-run  # z:check-should-run
  * ```
  *
