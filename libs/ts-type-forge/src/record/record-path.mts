@@ -279,7 +279,7 @@ type LeafPathsWithIndexImplRecordCase<
  */
 type RecordUpdatedImplRecordCase<
   R extends UnknownRecord,
-  Path extends RecordPaths<R>,
+  Path extends readonly unknown[],
   ValueAfter,
 > = Path extends readonly [infer Head, ...infer Rest] // Deconstruct the path
   ? Head extends keyof R // Is the head a valid key?
@@ -305,7 +305,7 @@ type RecordUpdatedImplRecordCase<
  */
 type RecordUpdatedImplTupleCase<
   T extends readonly unknown[],
-  Path extends RecordPaths<T>,
+  Path extends readonly unknown[],
   ValueAfter,
 > = Path extends readonly [infer Head, ...infer Rest] // Deconstruct the path
   ? Head extends IndexOfTuple<T> // Is the head a valid numeric index for the tuple?
