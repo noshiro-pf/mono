@@ -16,9 +16,9 @@ catalog:
   '@types/node': 26.6.5
   '@types/react': 19.3.0
   '@types/react-dom': 19.3.0
-  '@typescript-eslint/eslint-plugin': 8.72.0
-  '@typescript-eslint/parser': 8.72.0
-  '@typescript-eslint/rule-tester': 8.72.0
+  '@typescript-eslint/eslint-plugin': 8.76.0
+  '@typescript-eslint/parser': 8.76.0
+  '@typescript-eslint/rule-tester': 8.76.0
   '@vitejs/plugin-react': 6.1.2
   '@vitest/browser-playwright': 5.0.5
   '@vitest/coverage-istanbul': 5.0.5
@@ -133,16 +133,6 @@ update:
     # the published hooks' `preact: ">=10.0.0"` peer range should say, is
     # #2218.
     - preact
-
-    # typescript-eslint 8.73 to 8.75 split the AST types (`Property` into the
-    # `ObjectExpressionProperty` kinds, a `MethodDefinitionConstructor`,
-    # `DestructuringPattern` taking the TypeScript wrappers; later releases
-    # were not tried), and the custom rules no longer type-check against
-    # them: `ws:build` stops in
-    # `eslint-plugin-immer-coding-style` and `@sumi-lang/oxlint-config`. The
-    # port, and the range the published plugins should then declare, is a
-    # change of its own.
-    - '@typescript-eslint/*'
 
     # `@octokit/openapi-types` 30 (with `@octokit/types` 19) changes the
     # ruleset schemas, which `octokit-safe-types` asserts its own match with

@@ -189,7 +189,7 @@ export default defineConfig(({ mode }) => {
       // names, so there is no reason to down-level anything.
       target: 'chrome116',
 
-      rollupOptions: {
+      rolldownOptions: {
         input: {
           split: path.resolve(workspaceRootPath, 'split.html'),
           background: path.resolve(workspaceRootPath, 'src/background.mts'),

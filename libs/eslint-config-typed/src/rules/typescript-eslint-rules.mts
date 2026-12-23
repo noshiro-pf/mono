@@ -4,7 +4,7 @@ import {
 } from '../types/index.mjs';
 
 export const typescriptEslintRules = {
-  '@typescript-eslint/adjacent-overload-signatures': 'error',
+  '@typescript-eslint/adjacent-overload-signatures': withDefaultOption('error'),
   '@typescript-eslint/array-type': [
     'error',
     { default: 'array', readonly: 'array' },
@@ -383,6 +383,7 @@ export const typescriptEslintRules = {
     'error',
     {
       allowAny: false,
+      allowEnum: false,
       allowNullableBoolean: false,
       allowNullableEnum: false,
       allowNullableNumber: false,
@@ -426,6 +427,7 @@ export const typescriptEslintRules = {
     withDefaultOption('error'),
   '@typescript-eslint/no-unsafe-enum-assignment': 'error',
   '@typescript-eslint/no-unsafe-enum-comparison': 'error',
+  '@typescript-eslint/no-unsafe-class-instance-assignment': 'error',
 
   '@typescript-eslint/class-methods-use-this': [
     'error',

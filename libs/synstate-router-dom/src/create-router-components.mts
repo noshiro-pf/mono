@@ -20,7 +20,6 @@ export type RouterComponents<R extends AnyRoutes> = Readonly<{
    * the observable it was given.
    */
   Routes: <N extends AnyRouteNode = never>(
-    // eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types -- `RoutesProps<R, N>` is a conditional type on `N`, which the rule cannot resolve; with `N` known it passes
     props: RoutesProps<R, N>,
   ) => JSX.Element;
 

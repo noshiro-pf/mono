@@ -61,6 +61,10 @@ export const updateRepository = async ({
     allow_auto_merge,
     delete_branch_on_merge,
     allow_update_branch,
+    // GitHub marks it as closing down in favor of `squash_merge_commit_title`,
+    // but the endpoint still takes it; dropping it breaks the settings files
+    // that declare it, a candidate in this package's `NEXT_MAJOR.md`.
+    // eslint-disable-next-line @typescript-eslint/no-deprecated
     use_squash_pr_title_as_default,
     squash_merge_commit_title,
     squash_merge_commit_message,
