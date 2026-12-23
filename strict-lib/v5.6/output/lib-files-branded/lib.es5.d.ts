@@ -6263,11 +6263,10 @@ declare namespace Intl {
   type NumberFormatOptionsUseGrouping =
     {} extends NumberFormatOptionsUseGroupingRegistry
       ? boolean
-      :
-          | keyof NumberFormatOptionsUseGroupingRegistry
-          | 'true'
-          | 'false'
-          | boolean;
+      : | keyof NumberFormatOptionsUseGroupingRegistry
+        | 'true'
+        | 'false'
+        | boolean;
   type ResolvedNumberFormatOptionsUseGrouping =
     {} extends NumberFormatOptionsUseGroupingRegistry
       ? boolean

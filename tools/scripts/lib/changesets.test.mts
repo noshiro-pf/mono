@@ -77,7 +77,7 @@ describe('parseChangesetBumps', () => {
 
     assert.throws(
       () => parseChangesetBumps('---\nts-data-forge: mayor\n---\n'),
-      /invalid version type/u,
+      /invalid change type/iu,
     );
 
     assert.throws(
@@ -187,7 +187,7 @@ describe('listChangesetBumps', () => {
         listChangesetBumps([
           { file: '.changeset/bad.md', content: 'no front matter\n' },
         ]),
-      /^\.changeset\/bad\.md: could not parse changeset/u,
+      /^\.changeset\/bad\.md: could not parse changeset/iu,
     );
   });
 });

@@ -1,4 +1,4 @@
-import viteReact from '@vitejs/plugin-react';
+import viteReactWithPreamble from '@vitejs/plugin-react';
 import { transform } from 'esbuild';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -86,7 +86,9 @@ export const defineViteAppConfig = ({
     preview: { port, strictPort: true },
 
     plugins: [
-      ...(framework === 'react' ? [viteReact({ jsxImportSource })] : []),
+      ...(framework === 'react'
+        ? [viteReactWithPreamble({ jsxImportSource })]
+        : []),
       // Every app: the next deploy removes the chunks of this build, on the
       // Pages site and on Firebase Hosting alike. (The Chrome extensions, whose
       // chunks ship in their package, do not build through this config.)

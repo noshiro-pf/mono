@@ -31,7 +31,7 @@
     "z:gen-index-ts": "tsx --tsconfig ../../tools/configs/tsconfig.tsx.json ../../libs/ts-repo-utils/src/cmd/gen-index-ts.mts"
   },
   "dependencies": {
-    "goober": "^2.1.19",
+    "goober": "^2.2.0",
     "lambda-calculus-interpreter-core": "workspace:*",
     "preact": "catalog:",
     "preact-utils": "workspace:*",

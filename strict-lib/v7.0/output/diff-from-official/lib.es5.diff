@@ -3191,7 +3191,7 @@
    }
  
    type NumberFormatOptionsCurrencyDisplay =
-@@ -5467,30 +5679,55 @@ declare namespace Intl {
+@@ -5466,30 +5678,55 @@ declare namespace Intl {
        : keyof NumberFormatOptionsUseGroupingRegistry | false;
  
    interface NumberFormatOptions {
@@ -3268,7 +3268,7 @@
    }
  
    interface NumberFormat {
-@@ -5500,30 +5737,39 @@ declare namespace Intl {
+@@ -5499,30 +5736,39 @@ declare namespace Intl {
  
    interface NumberFormatConstructor {
      new (
@@ -3322,7 +3322,7 @@
        | 'short'
        | 'long'
        | 'shortOffset'
-@@ -5531,26 +5777,26 @@ declare namespace Intl {
+@@ -5530,26 +5776,26 @@ declare namespace Intl {
        | 'shortGeneric'
        | 'longGeneric'
        | undefined;
@@ -3366,7 +3366,7 @@
    }
  
    interface DateTimeFormat {
-@@ -5560,21 +5806,21 @@ declare namespace Intl {
+@@ -5559,21 +5805,21 @@ declare namespace Intl {
  
    interface DateTimeFormatConstructor {
      new (
@@ -3392,7 +3392,7 @@
  }
  
  interface String {
-@@ -5586,7 +5832,7 @@ interface String {
+@@ -5585,7 +5831,7 @@ interface String {
     */
    localeCompare(
      that: string,
@@ -3401,7 +3401,7 @@
      options?: Intl.CollatorOptions,
    ): number;
  }
-@@ -5598,7 +5844,7 @@ interface Number {
+@@ -5597,7 +5843,7 @@ interface Number {
     * @param options An object that contains one or more properties that specify comparison options.
     */
    toLocaleString(
@@ -3410,7 +3410,7 @@
      options?: Intl.NumberFormatOptions,
    ): string;
  }
-@@ -5610,7 +5856,7 @@ interface Date {
+@@ -5609,7 +5855,7 @@ interface Date {
     * @param options An object that contains one or more properties that specify comparison options.
     */
    toLocaleString(
@@ -3419,7 +3419,7 @@
      options?: Intl.DateTimeFormatOptions,
    ): string;
    /**
-@@ -5619,7 +5865,7 @@ interface Date {
+@@ -5618,7 +5864,7 @@ interface Date {
     * @param options An object that contains one or more properties that specify comparison options.
     */
    toLocaleDateString(
@@ -3428,7 +3428,7 @@
      options?: Intl.DateTimeFormatOptions,
    ): string;
  
-@@ -5629,7 +5875,43 @@ interface Date {
+@@ -5628,7 +5874,43 @@ interface Date {
     * @param options An object that contains one or more properties that specify comparison options.
     */
    toLocaleTimeString(
