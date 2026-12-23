@@ -12,6 +12,13 @@ import { eslintConfigOffForOxlint } from '../../tools/configs/oxlint-rules.mjs';
 const thisDir = import.meta.dirname;
 
 export default [
+  {
+    ignores: [
+      // test/dist_/ has its own tsconfig and type-checks the built dist/
+      // output (see scripts/cmd/check-dist.mts).
+      'test/dist_/**',
+    ],
+  },
   ...eslintConfigForTypeScript({
     tsconfigRootDir: thisDir,
     tsconfigFileName: './tsconfig.json',

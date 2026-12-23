@@ -91,7 +91,7 @@ Essential FP utilities for cleaner, more reliable code.
 Runtime type checking with TypeScript integration.
 
 - **Type Checks** - `isString`, `isNumber`, `isNonNullish`, etc.
-- **Object Guards** - `isRecord`, `isNonNullObject`, `hasKey`
+- **Object Guards** - `isRecord`, `isNonNullObject`, `hasKey` (both ways on an `Exact<T>` built with `pickExact`)
 - **Utility Guards** - `isNonEmptyString`, `isPrimitive`
 
 ### 🔢 Number Utilities

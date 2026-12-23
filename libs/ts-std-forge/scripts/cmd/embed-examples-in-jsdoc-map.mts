@@ -435,8 +435,15 @@ export const sourceFileMappings: readonly SourceFileMapping[] = [
     sampleFiles: ['samples/src/functional/result/safe-unwrap-example.mts'],
   },
   {
+    sourcePath: 'src/exact/pick-exact.mts',
+    sampleFiles: ['samples/src/exact/pick-exact/pick-exact-example.mts'],
+  },
+  {
     sourcePath: 'src/guard/has-key.mts',
-    sampleFiles: ['samples/src/guard/has-key/has-key-example.mts'],
+    sampleFiles: [
+      'samples/src/guard/has-key/has-key-exact-example.mts',
+      'samples/src/guard/has-key/has-key-example.mts',
+    ],
   },
   {
     sourcePath: 'src/guard/is-non-null-object.mts',
