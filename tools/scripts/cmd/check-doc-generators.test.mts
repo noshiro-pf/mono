@@ -200,6 +200,23 @@ describe('readModule', () => {
 });
 
 describe('findDocOnlyGenerators', () => {
+  test('reports a script the shell reader cannot read, rather than what it runs left out', () => {
+    assert.lengthOf(
+      check({ doc: 'env -S x && run-s gen:readme', 'gen:readme': 'x' }),
+      1,
+    );
+
+    assert.deepStrictEqual(
+      check({
+        doc: 'run-s gen:readme',
+        gen: 'run-s gen:readme',
+        'gen:readme': 'x',
+        dev: 'env -S x',
+      }),
+      [],
+    );
+  });
+
   test('accepts a doc made of the scripts gen runs', () => {
     assert.deepStrictEqual(
       check({

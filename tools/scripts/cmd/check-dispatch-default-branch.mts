@@ -1,10 +1,12 @@
 import * as fs from 'node:fs/promises';
+import * as path from 'node:path';
 import { Arr, Result } from 'ts-data-forge';
 import { isDirectlyExecuted } from 'ts-repo-utils';
 import { plural } from '../lib/plural.mjs';
 import { listWorkflowFiles } from '../lib/repo-files.mjs';
 import { readShellCommands } from '../lib/shell-commands.mjs';
 import {
+  isPosixShell,
   readWorkflowJobs,
   readWorkflowTriggers,
   type WorkflowJob,
@@ -27,7 +29,9 @@ import { pathFromRoot } from '../project-root-path.mjs';
  *
  * What opens a pull request here is `gh pr create`, the one way the workflows
  * do; a job that opened one otherwise (an action, `gh api` on `/pulls`) would
- * not be seen.
+ * not be seen. A step of a job that holds no such `if:` is an error when the
+ * shell reader cannot read it, or when it is in another language and names
+ * `gh`, since either could hide one.
  */
 export const checkDispatchDefaultBranch = (): Promise<Result<number, string>> =>
   Result.safeTry(async function* () {
@@ -100,13 +104,25 @@ export const findPullRequestJobsOnAnyRef = (
       });
     };
 
-    return Result.ok(
-      jobs
-        .filter(
-          (job) => opensPullRequest(job) && !isGated(job, new Set<string>()),
-        )
-        .map(({ name }) => name),
+    const onAnyRef = jobs.filter((job) => !isGated(job, new Set<string>()));
+
+    // The shell reader stops at what it cannot read, and a `gh pr create` after
+    // it would go unseen; a gated job may open a pull request anyway.
+    const unread = onAnyRef.flatMap((job) =>
+      job.steps.flatMap(({ run, shell }, index) =>
+        unreadIn(run, shell).map(
+          (problem) => `job "${job.name}", step ${index + 1}: ${problem}`,
+        ),
+      ),
     );
+
+    if (Arr.isNonEmpty(unread)) {
+      return Result.err(
+        `${unread.join('; ')}. Write it in a form the shell reader reads, or gate the job to the default branch, so that a \`gh pr create\` in it is not missed.`,
+      );
+    }
+
+    return Result.ok(onAnyRef.filter(opensPullRequest).map(({ name }) => name));
   });
 
 /**
@@ -116,6 +132,15 @@ export const findPullRequestJobsOnAnyRef = (
  */
 export const DEFAULT_BRANCH_CONDITION =
   "github.ref == format('refs/heads/{0}', case(github.event.repository.default_branch != '', github.event.repository.default_branch, 'main'))";
+
+/**
+ * Another language can spell `gh pr create` any way (`gh "pr" "create"`, an
+ * argument list), so a script in one that names `gh` at all is not read;
+ * `gh-pages` is not `gh`.
+ */
+const MENTIONS_GH = /(?<![\w-])gh(?![\w-])/u;
+
+const STATUS_FUNCTION = /\b(?:always|failure|cancelled|success)\s*\(/u;
 
 /** Whitespace taken out, so that a folded `if:` reads as one line. */
 const normalize = (expression: string): string =>
@@ -131,17 +156,51 @@ const hasDefaultBranchCondition = (job: WorkflowJob): boolean => {
   );
 };
 
+const readsAsShell = (shell: string | undefined): boolean =>
+  shell === undefined || isPosixShell(shell);
+
+/**
+ * Why a step's script may hide a `gh pr create`: the shell reader's problems,
+ * or a script in another language (`pwsh`, `python`) that names `gh`
+ * ({@link MENTIONS_GH}).
+ */
+const unreadIn = (
+  run: string | undefined,
+  shell: string | undefined,
+): readonly string[] => {
+  if (run === undefined) {
+    return [];
+  }
+
+  if (readsAsShell(shell)) {
+    return readShellCommands(run).problems;
+  }
+
+  return MENTIONS_GH.test(run)
+    ? [
+        `a \`${shell ?? ''}\` script that names \`gh\`, which this does not read`,
+      ]
+    : [];
+};
+
+/**
+ * A step in the shell runs `gh pr create`; a script in another language has
+ * been reported by {@link unreadIn} already. A command is compared by its base
+ * name, so `/usr/bin/gh` is `gh`.
+ */
 const opensPullRequest = (job: WorkflowJob): boolean =>
   job.steps.some(
-    ({ run }) =>
+    ({ run, shell }) =>
       run !== undefined &&
+      readsAsShell(shell) &&
       readShellCommands(run).commands.some(
         ([command, sub, action]) =>
-          command === 'gh' && sub === 'pr' && action === 'create',
+          command !== undefined &&
+          path.posix.basename(command) === 'gh' &&
+          sub === 'pr' &&
+          action === 'create',
       ),
   );
-
-const STATUS_FUNCTION = /\b(?:always|failure|cancelled|success)\s*\(/u;
 
 if (isDirectlyExecuted(import.meta.url)) {
   const result = await checkDispatchDefaultBranch();

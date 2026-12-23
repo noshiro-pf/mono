@@ -121,7 +121,15 @@ export const findUnreadRuns = (
     .filter(([scriptName]) => !hasKey(NOT_SHARDS, scriptName))
     .flatMap(([scriptName, body]) =>
       Arr.generate(function* () {
-        for (const words of readShellCommands(body).commands) {
+        const reading = readShellCommands(body);
+
+        // The reader stops at what it cannot read, and a shard after it would
+        // go unseen.
+        for (const problem of reading.problems) {
+          yield `\`${scriptName}\`: ${problem}; write it in a form the shell reader reads, so that its shards are judged.`;
+        }
+
+        for (const words of reading.commands) {
           if (words[0] !== 'pnpm' || !words.some(isFilterFlag)) {
             continue;
           }
@@ -157,7 +165,18 @@ export const findStaleNotShards = (
       ];
     }
 
-    const filtered = readShellCommands(body).commands.some((words) =>
+    const reading = readShellCommands(body);
+
+    // The reader stops at what it cannot read, so a filtered run after it is
+    // not seen; that is the message, not "remove the entry".
+    if (Arr.isNonEmpty(reading.problems)) {
+      return reading.problems.map(
+        (problem) =>
+          `NOT_SHARDS names \`${scriptName}\`: ${problem}; write it in a form the shell reader reads, so that whether it still runs a filtered \`pnpm run\` is judged.`,
+      );
+    }
+
+    const filtered = reading.commands.some((words) =>
       Arr.isNonEmpty(readPnpmRun(words)?.filters ?? []),
     );
 
