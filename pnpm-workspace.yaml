@@ -134,6 +134,37 @@ update:
     # #2218.
     - preact
 
+    # typescript-eslint 8.73 to 8.75 split the AST types (`Property` into the
+    # `ObjectExpressionProperty` kinds, a `MethodDefinitionConstructor`,
+    # `DestructuringPattern` taking the TypeScript wrappers; later releases
+    # were not tried), and the custom rules no longer type-check against
+    # them: `ws:build` stops in
+    # `eslint-plugin-immer-coding-style` and `@sumi-lang/oxlint-config`. The
+    # port, and the range the published plugins should then declare, is a
+    # change of its own.
+    - '@typescript-eslint/*'
+
+    # `@octokit/openapi-types` 30 (with `@octokit/types` 19) changes the
+    # ruleset schemas, which `octokit-safe-types` asserts its own match with
+    # `expectType<..., '='>`, so its build stops. Updating those schemas
+    # changes the published package and is a change of its own.
+    # This holds the two direct dependencies only: a release of another member
+    # of the family that asks for `@octokit/types` 19 could bring 30 in beside
+    # 29, which the `@octokit/` waiver below says has broken the build before.
+    - '@octokit/openapi-types'
+    - '@octokit/types'
+
+    # solid-js 2 no longer exports `batch`, `createSelector` or
+    # `solid-js/web` as 1 did, which `apps/synstate-dom-benchmark` uses, and
+    # Astro's build of `apps/synstate-docs` cannot resolve its `dist/solid.js`.
+    - solid-js
+
+    # Prettier 3.10 stops `formatFiles` in `ts-repo-utils` from taking the
+    # print width from `.editorconfig` in its own test, while the CLI still
+    # does. What changed, and whether the published function has to follow, is
+    # a change of its own.
+    - prettier
+
 # Security fixes for transitive dependencies whose parents' ranges do not
 # reach a patched release. None of them is in what a published package
 # installs: they come through `firebase-tools`, `firebase`, `firebase-admin`,
