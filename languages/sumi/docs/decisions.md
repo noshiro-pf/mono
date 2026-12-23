@@ -611,7 +611,7 @@
 - **帰結**:
     - synstate の 7 ファイルの `@sumi-expect-error-file` は行単位のマーカーに置き換えた。他の 16 件にもマーカーを足した。
     - `oxlint-disable*` は oxlint 自身の指示なので設定では止められない。そこで `sumi check` は、Sumi のプリセットのルールに掛かる `oxlint-disable*`（ルール名を書かないもの、または末尾の部分がプリセットのルール名と一致するルールを挙げるもの）を報告して失敗にする（2026-10-22、#2200）。プリセット外のルールだけを挙げるものは残す。ESLint から oxlint に移したルールはそれで止めるため（`tools/configs/oxlint-rules.mts`）。コメントは行単位の文字列として探すので、そう読める文字列リテラルも報告される（報告する側に倒れる）。
-    - `total-functions/no-unsafe-type-assertion` は `typescript/no-unsafe-type-assertion` より厳しいわけではない（2026-09-28 に同じ入力で比較）。前者だけが報告するのは `any as unknown`・`unknown as unknown`・新しいオブジェクトリテラルの upcast（excess property による誤検知）で、`any` の方は `banned-syntax/no-any` が既に禁じている。逆に後者だけが報告するのは `ReadonlySet<any> as ReadonlySet<string>` と `as any`。Sumi に同等のルールを足す必要は無い。
+    - `total-functions/no-unsafe-type-assertion` は `typescript/no-unsafe-type-assertion` より厳しいわけではない（2026-09-28 に同じ入力で比較）。前者だけが報告するのは `any as unknown`・`unknown as unknown`・新しいオブジェクトリテラルの upcast（excess property による誤検知）で、書かれた `any` の方は `banned-syntax/no-any` が既に禁じている（npm の型定義から来た `any` への `as unknown` は、主エンジンの `typescript/no-unsafe-type-assertion` は報告せず、ESLint ブリッジの `total-functions/no-unsafe-type-assertion` は報告する。D-64 は `unknown` の注釈で受ける形を使う）。逆に後者だけが報告するのは `ReadonlySet<any> as ReadonlySet<string>` と `as any`。Sumi に同等のルールを足す必要は無い。
 
 ## D-61: Sumi sugar / Sumi refined は三項演算子を持たず、if 式で置き換える
 
@@ -682,3 +682,33 @@
 - **帰結**:
     - `parseMarkers` の `problems` は `{ line, message }` の構造を持つようにし、`markerLine` はファイルマーカーでも自身の行を持つ（以前は 0）。
     - `sumi check` の結果に `invalidExpectErrors` を加え、`ok` の条件に含めた。導入時点で synstate 3 パッケージと ts-fortress には不正なマーカーが無かった。
+
+## D-64: 外から入る `any` 型の値は、`unknown` として受ける以外に使わせない
+
+- **ステータス**: 確定（2026-12-19、ユーザー依頼 — npm の型定義から入る `any` を塞ぐ実装を依頼された）
+- **背景**: `banned-syntax/no-any` は**書かれた** `any`（注釈・`as any`）しか見ない。npm パッケージの型定義（`.d.ts`）は Sumi のコードではないので `any` を書いてよく、そこから import した値は `any` 型のまま Sumi のモジュールに入る。2026-12-19 に、`.d.ts` が `any` を返す関数の結果を `number` の変数へ代入し、プロパティを読み、呼び出す例を `sumi check` にかけたところ、**どの段も何も報告しなかった**（tsc の `--strict` も通す）。ESLint ブリッジの eslint-config-typed は `@typescript-eslint/no-unsafe-*` で捕まえていたが、主エンジンの oxlint preset にはその 5 本が入っていなかった
+- **判断**:
+    1. **`any` 型の値は、`unknown` として受け取る以外に使ってはならない。** 受け取り方は `unknown` 型の注釈・引数・戻り値のどれでもよい（`as unknown` は主エンジンでは報告されないが、ESLint ブリッジの `total-functions/no-unsafe-type-assertion` が報告するので、境界の書き方としては注釈を使う）。新しい中立ルール ID `banned-syntax/no-any-value` で、主に次の使い方を報告する: プロパティの読み出し、呼び出し（`new` とタグ付きテンプレートのタグを含む）、配列への spread、`unknown` 型でない束縛・代入先への代入（型注釈の無い `const x = v` も、`x` が `any` になるので報告される）、`unknown` 型でない引数への受け渡し、`unknown` 型でない戻り値型の関数からの return。報告されない使い方が残ることは下の「残る穴」に書く。`===` / `!==` と `switch` の比較は `unknown` にも許される操作なので、ここでいう「使う」に含めない
+    2. **強制は oxlint-tsgolint の 5 本**（`typescript/no-unsafe-argument` / `-assignment` / `-call` / `-member-access` / `-return`）で、5 つの診断コードを 1 つの中立 ID に対応させる。`no-unsafe-member-access` の `allowOptionalChaining` は `false`（`?.` は値が無いことを飛ばすだけで、読むものは `any` のまま）
+    3. **値が `any` になる経路は問わない。** `require` の戻り値と、specifier が文字列でも置換の無いテンプレートリテラルでもない（`satisfies` で包んだものなど）dynamic import は、コンパイラがエラーを出さずに `any` を返す。解決できない import や、strict-ts-lib が `globalThis` に載せない名前へのアクセスは型エラーになり、その結果の error type も `any` として報告される。後者はコンパイラのエラーと二重になる。型エラーを直せば両方消えるが、`@ts-expect-error` で型エラーを抑えると error type は残るので、その値を使う各行に `@sumi-expect-error banned-syntax/no-any-value` が要る（`@sumi-expect-error` は lint 診断だけを抑制し — [README](../README.md)、`@ts-expect-error` は TypeScript の診断だけを抑制する）。解決できない import なら、`@ts-expect-error` は import の行に、マーカーは import した名前を使う行に付くので、2 つが同じ行に並ぶとは限らない。どちらの抑制も理由を書いて残すものなので、両方が要るのはそこが型の穴であることの記録として受け入れる。同じ行の上に並べるときは `@ts-expect-error` を先、マーカーを後に書く（マーカーが飛ばすのは他のリンタの next-line 指示だけで、上に置くと `@ts-expect-error` のコメント行に掛かってしまう。TypeScript の `@ts-expect-error` はコメント行を越えて次のコード行に掛かる）
+    4. **`Function` 型の値の呼び出しも同じ ID で報告される。** tsgolint の `no-unsafe-call` がそう扱うためで、結果が `any` になる呼び出しなので、この規則の範囲に入れてよいと判断した
+- **理由**:
+    - **`any` は境界で `unknown` に変えるのが Sumi の型の境界の作法**（ts-std-forge の境界ラッパーと同じ考え方 — D-6）。外から来た値を検証せずに使える経路が残ると、Sumi のコードの中で `any` が増殖する。条件式の `any` は `strict-boolean-expressions` が既に報告するが、読み出しや代入を止めるルールは主エンジンに無かった
+    - **新規実装は要らない。** tsgolint 7.0.2004 に 5 本とも揃っていて、ESLint ブリッジ側の設定（eslint-config-typed）と同じ挙動になる。dogfood 対象の synstate 3 パッケージと ts-fortress は導入時点で違反 0 件だった（ESLint で既に同じルールが効いていたため）
+    - **中立 ID を 1 つにするのは、言語の規則が 1 つだから。** 5 本の分け方（代入・呼び出し・…）は typescript-eslint の実装の都合で、利用者が覚えるべき区別ではない。将来 checker へ移すときも、1 つのルールとして書き直すのが自然に見える
+- **残る穴**（2026-12-19 に実測して見つかったもの。網羅ではない — 5 本は typescript-eslint の同名ルールと同じ範囲を見るので、そこで報告されない使い方はここでも報告されない）:
+    - **`for…of` の反復対象**（`for (const x of v)`）。束縛される `x` も `any` になり、`x` を使う側は 5 本が報告するが、反復そのもの（`v` が反復可能でなければ実行時に TypeError）は報告されない。`unknown` に対してはコンパイルエラーになる
+    - **オブジェクトへの spread を `unknown` で受けるとき**（`const o: unknown = { ...v }`）。`{ ...v }` 自体が `any` になるので、`unknown` 以外の型で受ければ代入として報告されるが、`unknown` で受けると何も報告されない。`unknown` の spread はコンパイルエラーになる
+    - **算術・関係・単項の演算子のオペランド**（`v * 2`、`v < 1`、`-v`）。`unknown` に対してはコンパイルエラーになる
+    - **readonly 配列の型へ渡る配列リテラルの要素**（`const xs: readonly number[] = [v]`、`readonly number[]` を受ける引数への `[v]`、`new Map<string, number>([['a', v]])`）。可変の配列型への代入と、関数からの直接の `return [v]` は報告される。Sumi では配列の型が readonly なので、ふつうの書き方で当たる穴である
+    - **`yield v`**。`no-unsafe-return` は `return` とアロー関数の本体しか見ない
+    - **`any` を渡してくるコールバックの引数**（型定義が `(cb: (data: any) => void)` のとき、`(data: number) => …` と書く）。引数に具体的な型を書いても何も報告されない。イベントハンドラや JSON の reviver で、外の `any` が入ってくるいちばん多い経路である
+    - **型引数の中の `any` を readonly の型で受けるとき**（`any[]` を `readonly string[]` の変数や引数で受ける、`Set<any>` / `Map<string, any>` を `ReadonlySet<string>` / `ReadonlyMap<string, number>` で受ける）。代入と引数では、5 本は型引数の `any` を同じ型（`any[]` から `string[]`）へ渡るときにしか報告しない。return では `any[]` を `readonly string[]` として返すのは報告されるが、`Set` / `Map` を readonly の型として返すのは報告されない
+    - 以上は、値が `any` かどうかを型から聞いてノードの種類で報告する checker のルールで塞げる見込み（確度 中）。ESLint ブリッジの 5 本（typescript-eslint）も同じ規則の実装なので、同じく報告しない見込みである
+    - **テンプレートリテラルへの埋め込み**（`` `${x}` ``）は穴とは別扱いにする。`unknown` の埋め込みも TypeScript は受け付け、`restrict-template-expressions` なら報告するが、`any` だけを禁じる設定が無く、オブジェクトの埋め込みまで禁じることになる。それは暗黙の文字列化を禁じるかどうかという別の判断なので、ここでは入れない
+- **対象外**: `no-unsafe-function-type`（`Function` 型の禁止）、`no-unsafe-unary-minus`、`no-unsafe-enum-comparison`、`no-unsafe-declaration-merging` は `any` の伝播ではないので、この判断には含めない（それぞれ要否を別に決める）
+- **帰結**:
+    - 適合性コーパスに `banned-syntax/no-any-value` を足した。npm の型定義の代わりに、ルールのディレクトリに `untyped-package.d.mts`（エンジンは読まず、tsc は `skipLibCheck` で通す）を置き、そこから import した値で 5 本を 1 つずつ踏む
+    - 既存の fixture のうち、値が `any` になる 6 ファイル（判断 3 の例。型エラーによるものが 4 つ、`require` と dynamic import が 2 つ）にこの ID のマーカーを足した。1 行に複数のルールが当たるところでは同じマーカーが重なる（コーパスは件数で照合する）。このうち `no-new-array/invalid/through-global-object.mts` と `no-internal-module-import/invalid/dynamic-import-specifier.mts` は ESLint ブリッジの既知の食い違い（`knownDivergences`）でファイルごと照合から外れているので、ブリッジ側ではこの ID も照合されない
+    - `sumi check` と同じ検査を利用者の ESLint / oxlint の設定から外すための表（`eslint-rules-by-rule-id.mts` から作る `eslintConfigOffForSumiCheck` と `oxlint-config-off.json` — D-46）に 5 本を載せた。それを自分の設定に足したプロジェクトでは、ESLint と oxlint が同じ指摘を重ねない
+    - [spec/classes.md](./spec/classes.md) の「残る不健全性」のうち、`any` の伝播は上の「残る穴」を除いて塞がる。型アサーションは `banned-syntax/no-unsafe-type-assertion`、配列の共変性は未対応
