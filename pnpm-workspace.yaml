@@ -43,7 +43,7 @@ catalog:
   playwright: 1.64.1
   preact: 10.29.8
   preact-render-to-string: 6.8.1
-  prettier: 3.9.10
+  prettier: 3.10.3
   prettier-plugin-organize-imports: 4.3.0
   prettier-plugin-packagejson: 3.0.2
   react: 19.3.1
@@ -148,12 +148,6 @@ update:
     # `solid-js/web` as 1 did, which `apps/synstate-dom-benchmark` uses, and
     # Astro's build of `apps/synstate-docs` cannot resolve its `dist/solid.js`.
     - solid-js
-
-    # Prettier 3.10 stops `formatFiles` in `ts-repo-utils` from taking the
-    # print width from `.editorconfig` in its own test, while the CLI still
-    # does. What changed, and whether the published function has to follow, is
-    # a change of its own.
-    - prettier
 
 # Security fixes for transitive dependencies whose parents' ranges do not
 # reach a patched release. None of them is in what a published package

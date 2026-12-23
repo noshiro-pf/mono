@@ -279,8 +279,8 @@ catalogs:
       specifier: 6.8.1
       version: 6.8.1
     prettier:
-      specifier: 3.9.10
-      version: 3.9.10
+      specifier: 3.10.3
+      version: 3.10.3
     prettier-plugin-organize-imports:
       specifier: 4.3.0
       version: 4.3.0
@@ -447,13 +447,13 @@ importers:
         version: link:libs/pr-report-core
       prettier:
         specifier: 'catalog:'
-        version: 3.9.10
+        version: 3.10.3
       prettier-plugin-organize-imports:
         specifier: 'catalog:'
-        version: 4.3.0(prettier@3.9.10)(typescript@6.0.3)
+        version: 4.3.0(prettier@3.10.3)(typescript@6.0.3)
       prettier-plugin-packagejson:
         specifier: 'catalog:'
-        version: 3.0.2(prettier@3.9.10)
+        version: 3.0.2(prettier@3.10.3)
       strict-ts-lib-v7.0:
         specifier: workspace:*
         version: link:strict-lib/v7.0/output/lib
@@ -553,10 +553,10 @@ importers:
         version: 9.0.4
       prettier-plugin-organize-imports:
         specifier: 'catalog:'
-        version: 4.3.0(prettier@3.9.10)(typescript@6.0.3)
+        version: 4.3.0(prettier@3.10.3)(typescript@6.0.3)
       prettier-plugin-packagejson:
         specifier: 'catalog:'
-        version: 3.0.2(prettier@3.9.10)
+        version: 3.0.2(prettier@3.10.3)
       ts-type-forge:
         specifier: workspace:*
         version: link:../../libs/ts-type-forge
@@ -620,10 +620,10 @@ importers:
         version: 9.0.4
       prettier-plugin-organize-imports:
         specifier: 'catalog:'
-        version: 4.3.0(prettier@3.9.10)(typescript@6.0.3)
+        version: 4.3.0(prettier@3.10.3)(typescript@6.0.3)
       prettier-plugin-packagejson:
         specifier: 'catalog:'
-        version: 3.0.2(prettier@3.9.10)
+        version: 3.0.2(prettier@3.10.3)
       react:
         specifier: 'catalog:'
         version: 19.3.1
@@ -687,10 +687,10 @@ importers:
         version: 9.0.4
       prettier-plugin-organize-imports:
         specifier: 'catalog:'
-        version: 4.3.0(prettier@3.9.10)(typescript@6.0.3)
+        version: 4.3.0(prettier@3.10.3)(typescript@6.0.3)
       prettier-plugin-packagejson:
         specifier: 'catalog:'
-        version: 3.0.2(prettier@3.9.10)
+        version: 3.0.2(prettier@3.10.3)
       react:
         specifier: 'catalog:'
         version: 19.3.1
@@ -742,10 +742,10 @@ importers:
         version: 9.0.4
       prettier-plugin-organize-imports:
         specifier: 'catalog:'
-        version: 4.3.0(prettier@3.9.10)(typescript@6.0.3)
+        version: 4.3.0(prettier@3.10.3)(typescript@6.0.3)
       prettier-plugin-packagejson:
         specifier: 'catalog:'
-        version: 3.0.2(prettier@3.9.10)
+        version: 3.0.2(prettier@3.10.3)
       ts-type-forge:
         specifier: workspace:*
         version: link:../../libs/ts-type-forge
@@ -800,10 +800,10 @@ importers:
         version: 9.0.4
       prettier-plugin-organize-imports:
         specifier: 'catalog:'
-        version: 4.3.0(prettier@3.9.10)(typescript@6.0.3)
+        version: 4.3.0(prettier@3.10.3)(typescript@6.0.3)
       prettier-plugin-packagejson:
         specifier: 'catalog:'
-        version: 3.0.2(prettier@3.9.10)
+        version: 3.0.2(prettier@3.10.3)
       ts-type-forge:
         specifier: workspace:*
         version: link:../../libs/ts-type-forge
@@ -894,10 +894,10 @@ importers:
         version: 9.0.4
       prettier-plugin-organize-imports:
         specifier: 'catalog:'
-        version: 4.3.0(prettier@3.9.10)(typescript@6.0.3)
+        version: 4.3.0(prettier@3.10.3)(typescript@6.0.3)
       prettier-plugin-packagejson:
         specifier: 'catalog:'
-        version: 3.0.2(prettier@3.9.10)
+        version: 3.0.2(prettier@3.10.3)
       ts-type-forge:
         specifier: workspace:*
         version: link:../../libs/ts-type-forge
@@ -961,10 +961,10 @@ importers:
         version: 9.0.4
       prettier-plugin-organize-imports:
         specifier: 'catalog:'
-        version: 4.3.0(prettier@3.9.10)(typescript@6.0.3)
+        version: 4.3.0(prettier@3.10.3)(typescript@6.0.3)
       prettier-plugin-packagejson:
         specifier: 'catalog:'
-        version: 3.0.2(prettier@3.9.10)
+        version: 3.0.2(prettier@3.10.3)
       ts-type-forge:
         specifier: workspace:*
         version: link:../../libs/ts-type-forge
@@ -1013,10 +1013,10 @@ importers:
         version: 9.0.4
       prettier-plugin-organize-imports:
         specifier: 'catalog:'
-        version: 4.3.0(prettier@3.9.10)(typescript@6.0.3)
+        version: 4.3.0(prettier@3.10.3)(typescript@6.0.3)
       prettier-plugin-packagejson:
         specifier: 'catalog:'
-        version: 3.0.2(prettier@3.9.10)
+        version: 3.0.2(prettier@3.10.3)
       ts-type-forge:
         specifier: workspace:*
         version: link:../../libs/ts-type-forge
@@ -1059,10 +1059,10 @@ importers:
         version: 9.0.4
       prettier-plugin-organize-imports:
         specifier: 'catalog:'
-        version: 4.3.0(prettier@3.9.10)(typescript@6.0.3)
+        version: 4.3.0(prettier@3.10.3)(typescript@6.0.3)
       prettier-plugin-packagejson:
         specifier: 'catalog:'
-        version: 3.0.2(prettier@3.9.10)
+        version: 3.0.2(prettier@3.10.3)
       ts-type-forge:
         specifier: workspace:*
         version: link:../../libs/ts-type-forge
@@ -1126,10 +1126,10 @@ importers:
         version: 9.0.4
       prettier-plugin-organize-imports:
         specifier: 'catalog:'
-        version: 4.3.0(prettier@3.9.10)(typescript@6.0.3)
+        version: 4.3.0(prettier@3.10.3)(typescript@6.0.3)
       prettier-plugin-packagejson:
         specifier: 'catalog:'
-        version: 3.0.2(prettier@3.9.10)
+        version: 3.0.2(prettier@3.10.3)
       react:
         specifier: 'catalog:'
         version: 19.3.1
@@ -1178,10 +1178,10 @@ importers:
         version: 9.0.4
       prettier-plugin-organize-imports:
         specifier: 'catalog:'
-        version: 4.3.0(prettier@3.9.10)(typescript@6.0.3)
+        version: 4.3.0(prettier@3.10.3)(typescript@6.0.3)
       prettier-plugin-packagejson:
         specifier: 'catalog:'
-        version: 3.0.2(prettier@3.9.10)
+        version: 3.0.2(prettier@3.10.3)
       ts-type-forge:
         specifier: workspace:*
         version: link:../../libs/ts-type-forge
@@ -1236,10 +1236,10 @@ importers:
         version: 9.0.4
       prettier-plugin-organize-imports:
         specifier: 'catalog:'
-        version: 4.3.0(prettier@3.9.10)(typescript@6.0.3)
+        version: 4.3.0(prettier@3.10.3)(typescript@6.0.3)
       prettier-plugin-packagejson:
         specifier: 'catalog:'
-        version: 3.0.2(prettier@3.9.10)
+        version: 3.0.2(prettier@3.10.3)
       tsx:
         specifier: 'catalog:'
         version: 4.23.15
@@ -1300,10 +1300,10 @@ importers:
         version: 9.0.4
       prettier-plugin-organize-imports:
         specifier: 'catalog:'
-        version: 4.3.0(prettier@3.9.10)(typescript@6.0.3)
+        version: 4.3.0(prettier@3.10.3)(typescript@6.0.3)
       prettier-plugin-packagejson:
         specifier: 'catalog:'
-        version: 3.0.2(prettier@3.9.10)
+        version: 3.0.2(prettier@3.10.3)
       tsx:
         specifier: 'catalog:'
         version: 4.23.15
@@ -1343,10 +1343,10 @@ importers:
         version: 9.0.4
       prettier-plugin-organize-imports:
         specifier: 'catalog:'
-        version: 4.3.0(prettier@3.9.10)(typescript@6.0.3)
+        version: 4.3.0(prettier@3.10.3)(typescript@6.0.3)
       prettier-plugin-packagejson:
         specifier: 'catalog:'
-        version: 3.0.2(prettier@3.9.10)
+        version: 3.0.2(prettier@3.10.3)
       tsx:
         specifier: 'catalog:'
         version: 4.23.15
@@ -1413,10 +1413,10 @@ importers:
         version: 9.0.4
       prettier-plugin-organize-imports:
         specifier: 'catalog:'
-        version: 4.3.0(prettier@3.9.10)(typescript@6.0.3)
+        version: 4.3.0(prettier@3.10.3)(typescript@6.0.3)
       prettier-plugin-packagejson:
         specifier: 'catalog:'
-        version: 3.0.2(prettier@3.9.10)
+        version: 3.0.2(prettier@3.10.3)
       react:
         specifier: 'catalog:'
         version: 19.3.1
@@ -1483,10 +1483,10 @@ importers:
         version: 9.0.4
       prettier-plugin-organize-imports:
         specifier: 'catalog:'
-        version: 4.3.0(prettier@3.9.10)(typescript@6.0.3)
+        version: 4.3.0(prettier@3.10.3)(typescript@6.0.3)
       prettier-plugin-packagejson:
         specifier: 'catalog:'
-        version: 3.0.2(prettier@3.9.10)
+        version: 3.0.2(prettier@3.10.3)
       ts-type-forge:
         specifier: workspace:*
         version: link:../../libs/ts-type-forge
@@ -1523,10 +1523,10 @@ importers:
         version: 9.0.4
       prettier-plugin-organize-imports:
         specifier: 'catalog:'
-        version: 4.3.0(prettier@3.9.10)(typescript@6.0.3)
+        version: 4.3.0(prettier@3.10.3)(typescript@6.0.3)
       prettier-plugin-packagejson:
         specifier: 'catalog:'
-        version: 3.0.2(prettier@3.9.10)
+        version: 3.0.2(prettier@3.10.3)
       ts-type-forge:
         specifier: workspace:*
         version: link:../../libs/ts-type-forge
@@ -1575,10 +1575,10 @@ importers:
         version: 9.0.4
       prettier-plugin-organize-imports:
         specifier: 'catalog:'
-        version: 4.3.0(prettier@3.9.10)(typescript@6.0.3)
+        version: 4.3.0(prettier@3.10.3)(typescript@6.0.3)
       prettier-plugin-packagejson:
         specifier: 'catalog:'
-        version: 3.0.2(prettier@3.9.10)
+        version: 3.0.2(prettier@3.10.3)
       tsx:
         specifier: 'catalog:'
         version: 4.23.15
@@ -1636,13 +1636,13 @@ importers:
         version: 9.0.4
       prettier:
         specifier: 'catalog:'
-        version: 3.9.10
+        version: 3.10.3
       prettier-plugin-organize-imports:
         specifier: 'catalog:'
-        version: 4.3.0(prettier@3.9.10)(typescript@6.0.3)
+        version: 4.3.0(prettier@3.10.3)(typescript@6.0.3)
       prettier-plugin-packagejson:
         specifier: 'catalog:'
-        version: 3.0.2(prettier@3.9.10)
+        version: 3.0.2(prettier@3.10.3)
       ts-repo-utils:
         specifier: workspace:*
         version: link:../../libs/ts-repo-utils
@@ -1703,10 +1703,10 @@ importers:
         version: 9.0.4
       prettier-plugin-organize-imports:
         specifier: 'catalog:'
-        version: 4.3.0(prettier@3.9.10)(typescript@6.0.3)
+        version: 4.3.0(prettier@3.10.3)(typescript@6.0.3)
       prettier-plugin-packagejson:
         specifier: 'catalog:'
-        version: 3.0.2(prettier@3.9.10)
+        version: 3.0.2(prettier@3.10.3)
       ts-type-forge:
         specifier: workspace:*
         version: link:../../libs/ts-type-forge
@@ -1767,10 +1767,10 @@ importers:
         version: 9.0.4
       prettier-plugin-organize-imports:
         specifier: 'catalog:'
-        version: 4.3.0(prettier@3.9.10)(typescript@6.0.3)
+        version: 4.3.0(prettier@3.10.3)(typescript@6.0.3)
       prettier-plugin-packagejson:
         specifier: 'catalog:'
-        version: 3.0.2(prettier@3.9.10)
+        version: 3.0.2(prettier@3.10.3)
       ts-type-forge:
         specifier: workspace:*
         version: link:../../libs/ts-type-forge
@@ -1819,10 +1819,10 @@ importers:
         version: 10.29.8(preact-render-to-string@6.8.1)
       prettier-plugin-organize-imports:
         specifier: 'catalog:'
-        version: 4.3.0(prettier@3.9.10)(typescript@6.0.3)
+        version: 4.3.0(prettier@3.10.3)(typescript@6.0.3)
       prettier-plugin-packagejson:
         specifier: 'catalog:'
-        version: 3.0.2(prettier@3.9.10)
+        version: 3.0.2(prettier@3.10.3)
       ts-type-forge:
         specifier: workspace:*
         version: link:../../libs/ts-type-forge
@@ -1874,10 +1874,10 @@ importers:
         version: 9.0.4
       prettier-plugin-organize-imports:
         specifier: 'catalog:'
-        version: 4.3.0(prettier@3.9.10)(typescript@6.0.3)
+        version: 4.3.0(prettier@3.10.3)(typescript@6.0.3)
       prettier-plugin-packagejson:
         specifier: 'catalog:'
-        version: 3.0.2(prettier@3.9.10)
+        version: 3.0.2(prettier@3.10.3)
       ts-type-forge:
         specifier: workspace:*
         version: link:../../libs/ts-type-forge
@@ -1923,10 +1923,10 @@ importers:
         version: 9.0.4
       prettier-plugin-organize-imports:
         specifier: 'catalog:'
-        version: 4.3.0(prettier@3.9.10)(typescript@6.0.3)
+        version: 4.3.0(prettier@3.10.3)(typescript@6.0.3)
       prettier-plugin-packagejson:
         specifier: 'catalog:'
-        version: 3.0.2(prettier@3.9.10)
+        version: 3.0.2(prettier@3.10.3)
       react:
         specifier: 'catalog:'
         version: 19.3.1
@@ -1963,10 +1963,10 @@ importers:
         version: link:../../libs/eslint-plugin-ts-type-forge
       prettier-plugin-organize-imports:
         specifier: 'catalog:'
-        version: 4.3.0(prettier@3.9.10)(typescript@6.0.3)
+        version: 4.3.0(prettier@3.10.3)(typescript@6.0.3)
       prettier-plugin-packagejson:
         specifier: 'catalog:'
-        version: 3.0.2(prettier@3.9.10)
+        version: 3.0.2(prettier@3.10.3)
       ts-type-forge:
         specifier: workspace:*
         version: link:../../libs/ts-type-forge
@@ -2012,10 +2012,10 @@ importers:
         version: 9.0.4
       prettier-plugin-organize-imports:
         specifier: 'catalog:'
-        version: 4.3.0(prettier@3.9.10)(typescript@6.0.3)
+        version: 4.3.0(prettier@3.10.3)(typescript@6.0.3)
       prettier-plugin-packagejson:
         specifier: 'catalog:'
-        version: 3.0.2(prettier@3.9.10)
+        version: 3.0.2(prettier@3.10.3)
       ts-type-forge:
         specifier: workspace:*
         version: link:../../libs/ts-type-forge
@@ -2061,10 +2061,10 @@ importers:
         version: 9.0.4
       prettier-plugin-organize-imports:
         specifier: 'catalog:'
-        version: 4.3.0(prettier@3.9.10)(typescript@6.0.3)
+        version: 4.3.0(prettier@3.10.3)(typescript@6.0.3)
       prettier-plugin-packagejson:
         specifier: 'catalog:'
-        version: 3.0.2(prettier@3.9.10)
+        version: 3.0.2(prettier@3.10.3)
       ts-type-forge:
         specifier: workspace:*
         version: link:../../libs/ts-type-forge
@@ -2104,10 +2104,10 @@ importers:
         version: 9.0.4
       prettier-plugin-organize-imports:
         specifier: 'catalog:'
-        version: 4.3.0(prettier@3.9.10)(typescript@6.0.3)
+        version: 4.3.0(prettier@3.10.3)(typescript@6.0.3)
       prettier-plugin-packagejson:
         specifier: 'catalog:'
-        version: 3.0.2(prettier@3.9.10)
+        version: 3.0.2(prettier@3.10.3)
       ts-type-forge:
         specifier: workspace:*
         version: link:../../libs/ts-type-forge
@@ -2228,13 +2228,13 @@ importers:
         version: link:../../libs/eslint-plugin-ts-type-forge
       prettier:
         specifier: 'catalog:'
-        version: 3.9.10
+        version: 3.10.3
       prettier-plugin-organize-imports:
         specifier: 'catalog:'
-        version: 4.3.0(prettier@3.9.10)(typescript@6.0.3)
+        version: 4.3.0(prettier@3.10.3)(typescript@6.0.3)
       prettier-plugin-packagejson:
         specifier: 'catalog:'
-        version: 3.0.2(prettier@3.9.10)
+        version: 3.0.2(prettier@3.10.3)
       synstate-router:
         specifier: workspace:*
         version: link:../../libs/synstate-router
@@ -2319,10 +2319,10 @@ importers:
         version: 1.64.1
       prettier-plugin-organize-imports:
         specifier: 'catalog:'
-        version: 4.3.0(prettier@3.9.10)(typescript@6.0.3)
+        version: 4.3.0(prettier@3.10.3)(typescript@6.0.3)
       prettier-plugin-packagejson:
         specifier: 'catalog:'
-        version: 3.0.2(prettier@3.9.10)
+        version: 3.0.2(prettier@3.10.3)
       tsx:
         specifier: 'catalog:'
         version: 4.23.15
@@ -2359,13 +2359,13 @@ importers:
         version: link:../../libs/eslint-plugin-ts-type-forge
       prettier:
         specifier: 'catalog:'
-        version: 3.9.10
+        version: 3.10.3
       prettier-plugin-organize-imports:
         specifier: 'catalog:'
-        version: 4.3.0(prettier@3.9.10)(typescript@6.0.3)
+        version: 4.3.0(prettier@3.10.3)(typescript@6.0.3)
       prettier-plugin-packagejson:
         specifier: 'catalog:'
-        version: 3.0.2(prettier@3.9.10)
+        version: 3.0.2(prettier@3.10.3)
       synstate:
         specifier: workspace:*
         version: link:../../libs/synstate
@@ -2405,13 +2405,13 @@ importers:
         version: link:../../libs/eslint-plugin-ts-type-forge
       prettier:
         specifier: 'catalog:'
-        version: 3.9.10
+        version: 3.10.3
       prettier-plugin-organize-imports:
         specifier: 'catalog:'
-        version: 4.3.0(prettier@3.9.10)(typescript@6.0.3)
+        version: 4.3.0(prettier@3.10.3)(typescript@6.0.3)
       prettier-plugin-packagejson:
         specifier: 'catalog:'
-        version: 3.0.2(prettier@3.9.10)
+        version: 3.0.2(prettier@3.10.3)
       synstate-dom-next:
         specifier: workspace:*
         version: link:../../libs/synstate-dom-next
@@ -2463,10 +2463,10 @@ importers:
         version: 9.0.4
       prettier-plugin-organize-imports:
         specifier: 'catalog:'
-        version: 4.3.0(prettier@3.9.10)(typescript@6.0.3)
+        version: 4.3.0(prettier@3.10.3)(typescript@6.0.3)
       prettier-plugin-packagejson:
         specifier: 'catalog:'
-        version: 3.0.2(prettier@3.9.10)
+        version: 3.0.2(prettier@3.10.3)
       tsx:
         specifier: 'catalog:'
         version: 4.23.15
@@ -2521,13 +2521,13 @@ importers:
         version: 3.0.0
       prettier:
         specifier: 'catalog:'
-        version: 3.9.10
+        version: 3.10.3
       prettier-plugin-organize-imports:
         specifier: 'catalog:'
-        version: 4.3.0(prettier@3.9.10)(typescript@6.0.3)
+        version: 4.3.0(prettier@3.10.3)(typescript@6.0.3)
       prettier-plugin-packagejson:
         specifier: 'catalog:'
-        version: 3.0.2(prettier@3.9.10)
+        version: 3.0.2(prettier@3.10.3)
       synstate:
         specifier: workspace:*
         version: link:../../libs/synstate
@@ -2597,10 +2597,10 @@ importers:
         version: 9.0.4
       prettier-plugin-organize-imports:
         specifier: 'catalog:'
-        version: 4.3.0(prettier@3.9.10)(typescript@6.0.3)
+        version: 4.3.0(prettier@3.10.3)(typescript@6.0.3)
       prettier-plugin-packagejson:
         specifier: 'catalog:'
-        version: 3.0.2(prettier@3.9.10)
+        version: 3.0.2(prettier@3.10.3)
       ts-type-forge:
         specifier: workspace:*
         version: link:../../libs/ts-type-forge
@@ -2664,10 +2664,10 @@ importers:
         version: 9.0.4
       prettier-plugin-organize-imports:
         specifier: 'catalog:'
-        version: 4.3.0(prettier@3.9.10)(typescript@6.0.3)
+        version: 4.3.0(prettier@3.10.3)(typescript@6.0.3)
       prettier-plugin-packagejson:
         specifier: 'catalog:'
-        version: 3.0.2(prettier@3.9.10)
+        version: 3.0.2(prettier@3.10.3)
       ts-type-forge:
         specifier: workspace:*
         version: link:../../libs/ts-type-forge
@@ -2740,10 +2740,10 @@ importers:
         version: 9.0.4
       prettier-plugin-organize-imports:
         specifier: 'catalog:'
-        version: 4.3.0(prettier@3.9.10)(typescript@6.0.3)
+        version: 4.3.0(prettier@3.10.3)(typescript@6.0.3)
       prettier-plugin-packagejson:
         specifier: 'catalog:'
-        version: 3.0.2(prettier@3.9.10)
+        version: 3.0.2(prettier@3.10.3)
       react:
         specifier: 'catalog:'
         version: 19.3.1
@@ -2798,10 +2798,10 @@ importers:
         version: 9.0.4
       prettier-plugin-organize-imports:
         specifier: 'catalog:'
-        version: 4.3.0(prettier@3.9.10)(typescript@6.0.3)
+        version: 4.3.0(prettier@3.10.3)(typescript@6.0.3)
       prettier-plugin-packagejson:
         specifier: 'catalog:'
-        version: 3.0.2(prettier@3.9.10)
+        version: 3.0.2(prettier@3.10.3)
       ts-type-forge:
         specifier: workspace:*
         version: link:../../libs/ts-type-forge
@@ -2844,10 +2844,10 @@ importers:
         version: 9.0.4
       prettier-plugin-organize-imports:
         specifier: 'catalog:'
-        version: 4.3.0(prettier@3.9.10)(typescript@6.0.3)
+        version: 4.3.0(prettier@3.10.3)(typescript@6.0.3)
       prettier-plugin-packagejson:
         specifier: 'catalog:'
-        version: 3.0.2(prettier@3.9.10)
+        version: 3.0.2(prettier@3.10.3)
       ts-type-forge:
         specifier: workspace:*
         version: link:../../libs/ts-type-forge
@@ -2890,10 +2890,10 @@ importers:
         version: 2.7.0
       prettier-plugin-organize-imports:
         specifier: 'catalog:'
-        version: 4.3.0(prettier@3.9.10)(typescript@7.0.2)
+        version: 4.3.0(prettier@3.10.3)(typescript@7.0.2)
       prettier-plugin-packagejson:
         specifier: 'catalog:'
-        version: 3.0.2(prettier@3.9.10)
+        version: 3.0.2(prettier@3.10.3)
       ts-type-forge:
         specifier: workspace:*
         version: link:../../../libs/ts-type-forge
@@ -2942,10 +2942,10 @@ importers:
         version: 2.7.0
       prettier-plugin-organize-imports:
         specifier: 'catalog:'
-        version: 4.3.0(prettier@3.9.10)(typescript@6.0.3)
+        version: 4.3.0(prettier@3.10.3)(typescript@6.0.3)
       prettier-plugin-packagejson:
         specifier: 'catalog:'
-        version: 3.0.2(prettier@3.9.10)
+        version: 3.0.2(prettier@3.10.3)
       ts-type-forge:
         specifier: workspace:*
         version: link:../../../libs/ts-type-forge
@@ -2994,10 +2994,10 @@ importers:
         version: 2.7.0
       prettier-plugin-organize-imports:
         specifier: 'catalog:'
-        version: 4.3.0(prettier@3.9.10)(typescript@6.0.3)
+        version: 4.3.0(prettier@3.10.3)(typescript@6.0.3)
       prettier-plugin-packagejson:
         specifier: 'catalog:'
-        version: 3.0.2(prettier@3.9.10)
+        version: 3.0.2(prettier@3.10.3)
       tsx:
         specifier: 'catalog:'
         version: 4.23.15
@@ -3033,10 +3033,10 @@ importers:
         version: 2.7.0
       prettier-plugin-organize-imports:
         specifier: 'catalog:'
-        version: 4.3.0(prettier@3.9.10)(typescript@6.0.3)
+        version: 4.3.0(prettier@3.10.3)(typescript@6.0.3)
       prettier-plugin-packagejson:
         specifier: 'catalog:'
-        version: 3.0.2(prettier@3.9.10)
+        version: 3.0.2(prettier@3.10.3)
       tsx:
         specifier: 'catalog:'
         version: 4.23.15
@@ -3091,10 +3091,10 @@ importers:
         version: 2.7.0
       prettier-plugin-organize-imports:
         specifier: 'catalog:'
-        version: 4.3.0(prettier@3.9.10)(typescript@6.0.3)
+        version: 4.3.0(prettier@3.10.3)(typescript@6.0.3)
       prettier-plugin-packagejson:
         specifier: 'catalog:'
-        version: 3.0.2(prettier@3.9.10)
+        version: 3.0.2(prettier@3.10.3)
       ts-type-forge:
         specifier: workspace:*
         version: link:../../../libs/ts-type-forge
@@ -3139,13 +3139,13 @@ importers:
         version: 10.29.8(preact-render-to-string@6.8.1)
       prettier:
         specifier: 'catalog:'
-        version: 3.9.10
+        version: 3.10.3
       prettier-plugin-organize-imports:
         specifier: 'catalog:'
-        version: 4.3.0(prettier@3.9.10)(typescript@6.0.3)
+        version: 4.3.0(prettier@3.10.3)(typescript@6.0.3)
       prettier-plugin-packagejson:
         specifier: 'catalog:'
-        version: 3.0.2(prettier@3.9.10)
+        version: 3.0.2(prettier@3.10.3)
       ts-data-forge:
         specifier: workspace:*
         version: link:../ts-data-forge
@@ -3193,13 +3193,13 @@ importers:
         version: 1.64.1
       prettier:
         specifier: 'catalog:'
-        version: 3.9.10
+        version: 3.10.3
       prettier-plugin-organize-imports:
         specifier: 'catalog:'
-        version: 4.3.0(prettier@3.9.10)(typescript@6.0.3)
+        version: 4.3.0(prettier@3.10.3)(typescript@6.0.3)
       prettier-plugin-packagejson:
         specifier: 'catalog:'
-        version: 3.0.2(prettier@3.9.10)
+        version: 3.0.2(prettier@3.10.3)
       react:
         specifier: 'catalog:'
         version: 19.3.1
@@ -3260,13 +3260,13 @@ importers:
         version: 1.64.1
       prettier:
         specifier: 'catalog:'
-        version: 3.9.10
+        version: 3.10.3
       prettier-plugin-organize-imports:
         specifier: 'catalog:'
-        version: 4.3.0(prettier@3.9.10)(typescript@6.0.3)
+        version: 4.3.0(prettier@3.10.3)(typescript@6.0.3)
       prettier-plugin-packagejson:
         specifier: 'catalog:'
-        version: 3.0.2(prettier@3.9.10)
+        version: 3.0.2(prettier@3.10.3)
       react:
         specifier: 'catalog:'
         version: 19.3.1
@@ -3492,13 +3492,13 @@ importers:
         version: 7.0.2004
       prettier:
         specifier: 'catalog:'
-        version: 3.9.10
+        version: 3.10.3
       prettier-plugin-organize-imports:
         specifier: 'catalog:'
-        version: 4.3.0(prettier@3.9.10)(typescript@6.0.3)
+        version: 4.3.0(prettier@3.10.3)(typescript@6.0.3)
       prettier-plugin-packagejson:
         specifier: 'catalog:'
-        version: 3.0.2(prettier@3.9.10)
+        version: 3.0.2(prettier@3.10.3)
       react:
         specifier: 'catalog:'
         version: 19.3.1
@@ -3562,13 +3562,13 @@ importers:
         version: link:../eslint-plugin-ts-type-forge
       prettier:
         specifier: 'catalog:'
-        version: 3.9.10
+        version: 3.10.3
       prettier-plugin-organize-imports:
         specifier: 'catalog:'
-        version: 4.3.0(prettier@3.9.10)(typescript@6.0.3)
+        version: 4.3.0(prettier@3.10.3)(typescript@6.0.3)
       prettier-plugin-packagejson:
         specifier: 'catalog:'
-        version: 3.0.2(prettier@3.9.10)
+        version: 3.0.2(prettier@3.10.3)
       ts-repo-utils:
         specifier: workspace:*
         version: link:../ts-repo-utils
@@ -3614,13 +3614,13 @@ importers:
         version: link:../eslint-plugin-ts-type-forge
       prettier:
         specifier: 'catalog:'
-        version: 3.9.10
+        version: 3.10.3
       prettier-plugin-organize-imports:
         specifier: 'catalog:'
-        version: 4.3.0(prettier@3.9.10)(typescript@6.0.3)
+        version: 4.3.0(prettier@3.10.3)(typescript@6.0.3)
       prettier-plugin-packagejson:
         specifier: 'catalog:'
-        version: 3.0.2(prettier@3.9.10)
+        version: 3.0.2(prettier@3.10.3)
       ts-repo-utils:
         specifier: workspace:*
         version: link:../ts-repo-utils
@@ -3666,13 +3666,13 @@ importers:
         version: link:../eslint-plugin-ts-type-forge
       prettier:
         specifier: 'catalog:'
-        version: 3.9.10
+        version: 3.10.3
       prettier-plugin-organize-imports:
         specifier: 'catalog:'
-        version: 4.3.0(prettier@3.9.10)(typescript@6.0.3)
+        version: 4.3.0(prettier@3.10.3)(typescript@6.0.3)
       prettier-plugin-packagejson:
         specifier: 'catalog:'
-        version: 3.0.2(prettier@3.9.10)
+        version: 3.0.2(prettier@3.10.3)
       synstate:
         specifier: workspace:*
         version: link:../synstate
@@ -3721,13 +3721,13 @@ importers:
         version: link:../eslint-plugin-ts-type-forge
       prettier:
         specifier: 'catalog:'
-        version: 3.9.10
+        version: 3.10.3
       prettier-plugin-organize-imports:
         specifier: 'catalog:'
-        version: 4.3.0(prettier@3.9.10)(typescript@6.0.3)
+        version: 4.3.0(prettier@3.10.3)(typescript@6.0.3)
       prettier-plugin-packagejson:
         specifier: 'catalog:'
-        version: 3.0.2(prettier@3.9.10)
+        version: 3.0.2(prettier@3.10.3)
       ts-repo-utils:
         specifier: workspace:*
         version: link:../ts-repo-utils
@@ -3773,13 +3773,13 @@ importers:
         version: link:../eslint-plugin-ts-type-forge
       prettier:
         specifier: 'catalog:'
-        version: 3.9.10
+        version: 3.10.3
       prettier-plugin-organize-imports:
         specifier: 'catalog:'
-        version: 4.3.0(prettier@3.9.10)(typescript@6.0.3)
+        version: 4.3.0(prettier@3.10.3)(typescript@6.0.3)
       prettier-plugin-packagejson:
         specifier: 'catalog:'
-        version: 3.0.2(prettier@3.9.10)
+        version: 3.0.2(prettier@3.10.3)
       ts-repo-utils:
         specifier: workspace:*
         version: link:../ts-repo-utils
@@ -3828,13 +3828,13 @@ importers:
         version: link:../eslint-plugin-ts-type-forge
       prettier:
         specifier: 'catalog:'
-        version: 3.9.10
+        version: 3.10.3
       prettier-plugin-organize-imports:
         specifier: 'catalog:'
-        version: 4.3.0(prettier@3.9.10)(typescript@6.0.3)
+        version: 4.3.0(prettier@3.10.3)(typescript@6.0.3)
       prettier-plugin-packagejson:
         specifier: 'catalog:'
-        version: 3.0.2(prettier@3.9.10)
+        version: 3.0.2(prettier@3.10.3)
       ts-fortress:
         specifier: workspace:*
         version: link:../ts-fortress
@@ -3892,13 +3892,13 @@ importers:
         version: link:../eslint-plugin-ts-type-forge
       prettier:
         specifier: 'catalog:'
-        version: 3.9.10
+        version: 3.10.3
       prettier-plugin-organize-imports:
         specifier: 'catalog:'
-        version: 4.3.0(prettier@3.9.10)(typescript@6.0.3)
+        version: 4.3.0(prettier@3.10.3)(typescript@6.0.3)
       prettier-plugin-packagejson:
         specifier: 'catalog:'
-        version: 3.0.2(prettier@3.9.10)
+        version: 3.0.2(prettier@3.10.3)
       ts-repo-utils:
         specifier: workspace:*
         version: link:../ts-repo-utils
@@ -3947,13 +3947,13 @@ importers:
         version: link:../eslint-plugin-ts-type-forge
       prettier:
         specifier: 'catalog:'
-        version: 3.9.10
+        version: 3.10.3
       prettier-plugin-organize-imports:
         specifier: 'catalog:'
-        version: 4.3.0(prettier@3.9.10)(typescript@6.0.3)
+        version: 4.3.0(prettier@3.10.3)(typescript@6.0.3)
       prettier-plugin-packagejson:
         specifier: 'catalog:'
-        version: 3.0.2(prettier@3.9.10)
+        version: 3.0.2(prettier@3.10.3)
       ts-data-forge:
         specifier: workspace:*
         version: link:../ts-data-forge
@@ -4002,13 +4002,13 @@ importers:
         version: link:../eslint-plugin-ts-fortress
       prettier:
         specifier: 'catalog:'
-        version: 3.9.10
+        version: 3.10.3
       prettier-plugin-organize-imports:
         specifier: 'catalog:'
-        version: 4.3.0(prettier@3.9.10)(typescript@6.0.3)
+        version: 4.3.0(prettier@3.10.3)(typescript@6.0.3)
       prettier-plugin-packagejson:
         specifier: 'catalog:'
-        version: 3.0.2(prettier@3.9.10)
+        version: 3.0.2(prettier@3.10.3)
       ts-repo-utils:
         specifier: workspace:*
         version: link:../ts-repo-utils
@@ -4054,13 +4054,13 @@ importers:
         version: link:../eslint-plugin-ts-type-forge
       prettier:
         specifier: 'catalog:'
-        version: 3.9.10
+        version: 3.10.3
       prettier-plugin-organize-imports:
         specifier: 'catalog:'
-        version: 4.3.0(prettier@3.9.10)(typescript@6.0.3)
+        version: 4.3.0(prettier@3.10.3)(typescript@6.0.3)
       prettier-plugin-packagejson:
         specifier: 'catalog:'
-        version: 3.0.2(prettier@3.9.10)
+        version: 3.0.2(prettier@3.10.3)
       ts-repo-utils:
         specifier: workspace:*
         version: link:../ts-repo-utils
@@ -4109,13 +4109,13 @@ importers:
         version: link:../eslint-plugin-ts-type-forge
       prettier:
         specifier: 'catalog:'
-        version: 3.9.10
+        version: 3.10.3
       prettier-plugin-organize-imports:
         specifier: 'catalog:'
-        version: 4.3.0(prettier@3.9.10)(typescript@6.0.3)
+        version: 4.3.0(prettier@3.10.3)(typescript@6.0.3)
       prettier-plugin-packagejson:
         specifier: 'catalog:'
-        version: 3.0.2(prettier@3.9.10)
+        version: 3.0.2(prettier@3.10.3)
       ts-repo-utils:
         specifier: workspace:*
         version: link:../ts-repo-utils
@@ -4152,13 +4152,13 @@ importers:
         version: link:../eslint-plugin-ts-type-forge
       prettier:
         specifier: 'catalog:'
-        version: 3.9.10
+        version: 3.10.3
       prettier-plugin-organize-imports:
         specifier: 'catalog:'
-        version: 4.3.0(prettier@3.9.10)(typescript@6.0.3)
+        version: 4.3.0(prettier@3.10.3)(typescript@6.0.3)
       prettier-plugin-packagejson:
         specifier: 'catalog:'
-        version: 3.0.2(prettier@3.9.10)
+        version: 3.0.2(prettier@3.10.3)
       ts-data-forge:
         specifier: workspace:*
         version: link:../ts-data-forge
@@ -4228,13 +4228,13 @@ importers:
         version: 9.0.4
       prettier:
         specifier: 'catalog:'
-        version: 3.9.10
+        version: 3.10.3
       prettier-plugin-organize-imports:
         specifier: 'catalog:'
-        version: 4.3.0(prettier@3.9.10)(typescript@6.0.3)
+        version: 4.3.0(prettier@3.10.3)(typescript@6.0.3)
       prettier-plugin-packagejson:
         specifier: 'catalog:'
-        version: 3.0.2(prettier@3.9.10)
+        version: 3.0.2(prettier@3.10.3)
       tsx:
         specifier: 'catalog:'
         version: 4.23.15
@@ -4301,13 +4301,13 @@ importers:
         version: 9.0.4
       prettier:
         specifier: 'catalog:'
-        version: 3.9.10
+        version: 3.10.3
       prettier-plugin-organize-imports:
         specifier: 'catalog:'
-        version: 4.3.0(prettier@3.9.10)(typescript@6.0.3)
+        version: 4.3.0(prettier@3.10.3)(typescript@6.0.3)
       prettier-plugin-packagejson:
         specifier: 'catalog:'
-        version: 3.0.2(prettier@3.9.10)
+        version: 3.0.2(prettier@3.10.3)
       ts-repo-utils:
         specifier: workspace:*
         version: link:../ts-repo-utils
@@ -4395,13 +4395,13 @@ importers:
         version: 9.0.4
       prettier:
         specifier: 'catalog:'
-        version: 3.9.10
+        version: 3.10.3
       prettier-plugin-organize-imports:
         specifier: 'catalog:'
-        version: 4.3.0(prettier@3.9.10)(typescript@6.0.3)
+        version: 4.3.0(prettier@3.10.3)(typescript@6.0.3)
       prettier-plugin-packagejson:
         specifier: 'catalog:'
-        version: 3.0.2(prettier@3.9.10)
+        version: 3.0.2(prettier@3.10.3)
       tsx:
         specifier: 'catalog:'
         version: 4.23.15
@@ -4462,13 +4462,13 @@ importers:
         version: 9.0.4
       prettier:
         specifier: 'catalog:'
-        version: 3.9.10
+        version: 3.10.3
       prettier-plugin-organize-imports:
         specifier: 'catalog:'
-        version: 4.3.0(prettier@3.9.10)(typescript@6.0.3)
+        version: 4.3.0(prettier@3.10.3)(typescript@6.0.3)
       prettier-plugin-packagejson:
         specifier: 'catalog:'
-        version: 3.0.2(prettier@3.9.10)
+        version: 3.0.2(prettier@3.10.3)
       ts-repo-utils:
         specifier: workspace:*
         version: link:../ts-repo-utils
@@ -4535,13 +4535,13 @@ importers:
         version: 9.0.4
       prettier:
         specifier: 'catalog:'
-        version: 3.9.10
+        version: 3.10.3
       prettier-plugin-organize-imports:
         specifier: 'catalog:'
-        version: 4.3.0(prettier@3.9.10)(typescript@6.0.3)
+        version: 4.3.0(prettier@3.10.3)(typescript@6.0.3)
       prettier-plugin-packagejson:
         specifier: 'catalog:'
-        version: 3.0.2(prettier@3.9.10)
+        version: 3.0.2(prettier@3.10.3)
       ts-repo-utils:
         specifier: workspace:*
         version: link:../ts-repo-utils
@@ -4602,13 +4602,13 @@ importers:
         version: 9.0.4
       prettier:
         specifier: 'catalog:'
-        version: 3.9.10
+        version: 3.10.3
       prettier-plugin-organize-imports:
         specifier: 'catalog:'
-        version: 4.3.0(prettier@3.9.10)(typescript@6.0.3)
+        version: 4.3.0(prettier@3.10.3)(typescript@6.0.3)
       prettier-plugin-packagejson:
         specifier: 'catalog:'
-        version: 3.0.2(prettier@3.9.10)
+        version: 3.0.2(prettier@3.10.3)
       ts-repo-utils:
         specifier: workspace:*
         version: link:../ts-repo-utils
@@ -4684,13 +4684,13 @@ importers:
         version: 1.64.1
       prettier:
         specifier: 'catalog:'
-        version: 3.9.10
+        version: 3.10.3
       prettier-plugin-organize-imports:
         specifier: 'catalog:'
-        version: 4.3.0(prettier@3.9.10)(typescript@6.0.3)
+        version: 4.3.0(prettier@3.10.3)(typescript@6.0.3)
       prettier-plugin-packagejson:
         specifier: 'catalog:'
-        version: 3.0.2(prettier@3.9.10)
+        version: 3.0.2(prettier@3.10.3)
       react:
         specifier: 'catalog:'
         version: 19.3.1
@@ -4748,13 +4748,13 @@ importers:
         version: 1.64.1
       prettier:
         specifier: 'catalog:'
-        version: 3.9.10
+        version: 3.10.3
       prettier-plugin-organize-imports:
         specifier: 'catalog:'
-        version: 4.3.0(prettier@3.9.10)(typescript@6.0.3)
+        version: 4.3.0(prettier@3.10.3)(typescript@6.0.3)
       prettier-plugin-packagejson:
         specifier: 'catalog:'
-        version: 3.0.2(prettier@3.9.10)
+        version: 3.0.2(prettier@3.10.3)
       synstate:
         specifier: workspace:*
         version: link:../synstate
@@ -4809,13 +4809,13 @@ importers:
         version: 1.64.1
       prettier:
         specifier: 'catalog:'
-        version: 3.9.10
+        version: 3.10.3
       prettier-plugin-organize-imports:
         specifier: 'catalog:'
-        version: 4.3.0(prettier@3.9.10)(typescript@6.0.3)
+        version: 4.3.0(prettier@3.10.3)(typescript@6.0.3)
       prettier-plugin-packagejson:
         specifier: 'catalog:'
-        version: 3.0.2(prettier@3.9.10)
+        version: 3.0.2(prettier@3.10.3)
       synstate-next:
         specifier: workspace:*
         version: link:../synstate-next
@@ -4855,13 +4855,13 @@ importers:
         version: link:../eslint-plugin-ts-type-forge
       prettier:
         specifier: 'catalog:'
-        version: 3.9.10
+        version: 3.10.3
       prettier-plugin-organize-imports:
         specifier: 'catalog:'
-        version: 4.3.0(prettier@3.9.10)(typescript@6.0.3)
+        version: 4.3.0(prettier@3.10.3)(typescript@6.0.3)
       prettier-plugin-packagejson:
         specifier: 'catalog:'
-        version: 3.0.2(prettier@3.9.10)
+        version: 3.0.2(prettier@3.10.3)
       synstate-dom-next:
         specifier: workspace:*
         version: link:../synstate-dom-next
@@ -4907,13 +4907,13 @@ importers:
         version: 1.64.1
       prettier:
         specifier: 'catalog:'
-        version: 3.9.10
+        version: 3.10.3
       prettier-plugin-organize-imports:
         specifier: 'catalog:'
-        version: 4.3.0(prettier@3.9.10)(typescript@6.0.3)
+        version: 4.3.0(prettier@3.10.3)(typescript@6.0.3)
       prettier-plugin-packagejson:
         specifier: 'catalog:'
-        version: 3.0.2(prettier@3.9.10)
+        version: 3.0.2(prettier@3.10.3)
       synstate:
         specifier: workspace:*
         version: link:../synstate
@@ -4965,13 +4965,13 @@ importers:
         version: 10.29.8(preact-render-to-string@6.8.1)
       prettier:
         specifier: 'catalog:'
-        version: 3.9.10
+        version: 3.10.3
       prettier-plugin-organize-imports:
         specifier: 'catalog:'
-        version: 4.3.0(prettier@3.9.10)(typescript@6.0.3)
+        version: 4.3.0(prettier@3.10.3)(typescript@6.0.3)
       prettier-plugin-packagejson:
         specifier: 'catalog:'
-        version: 3.0.2(prettier@3.9.10)
+        version: 3.0.2(prettier@3.10.3)
       ts-repo-utils:
         specifier: workspace:*
         version: link:../ts-repo-utils
@@ -5014,13 +5014,13 @@ importers:
         version: 10.29.8(preact-render-to-string@6.8.1)
       prettier:
         specifier: 'catalog:'
-        version: 3.9.10
+        version: 3.10.3
       prettier-plugin-organize-imports:
         specifier: 'catalog:'
-        version: 4.3.0(prettier@3.9.10)(typescript@6.0.3)
+        version: 4.3.0(prettier@3.10.3)(typescript@6.0.3)
       prettier-plugin-packagejson:
         specifier: 'catalog:'
-        version: 3.0.2(prettier@3.9.10)
+        version: 3.0.2(prettier@3.10.3)
       ts-repo-utils:
         specifier: workspace:*
         version: link:../ts-repo-utils
@@ -5072,13 +5072,13 @@ importers:
         version: 1.64.1
       prettier:
         specifier: 'catalog:'
-        version: 3.9.10
+        version: 3.10.3
       prettier-plugin-organize-imports:
         specifier: 'catalog:'
-        version: 4.3.0(prettier@3.9.10)(typescript@6.0.3)
+        version: 4.3.0(prettier@3.10.3)(typescript@6.0.3)
       prettier-plugin-packagejson:
         specifier: 'catalog:'
-        version: 3.0.2(prettier@3.9.10)
+        version: 3.0.2(prettier@3.10.3)
       react:
         specifier: 'catalog:'
         version: 19.3.1
@@ -5142,13 +5142,13 @@ importers:
         version: 1.64.1
       prettier:
         specifier: 'catalog:'
-        version: 3.9.10
+        version: 3.10.3
       prettier-plugin-organize-imports:
         specifier: 'catalog:'
-        version: 4.3.0(prettier@3.9.10)(typescript@6.0.3)
+        version: 4.3.0(prettier@3.10.3)(typescript@6.0.3)
       prettier-plugin-packagejson:
         specifier: 'catalog:'
-        version: 3.0.2(prettier@3.9.10)
+        version: 3.0.2(prettier@3.10.3)
       react:
         specifier: 'catalog:'
         version: 19.3.1
@@ -5197,13 +5197,13 @@ importers:
         version: link:../eslint-plugin-ts-type-forge
       prettier:
         specifier: 'catalog:'
-        version: 3.9.10
+        version: 3.10.3
       prettier-plugin-organize-imports:
         specifier: 'catalog:'
-        version: 4.3.0(prettier@3.9.10)(typescript@6.0.3)
+        version: 4.3.0(prettier@3.10.3)(typescript@6.0.3)
       prettier-plugin-packagejson:
         specifier: 'catalog:'
-        version: 3.0.2(prettier@3.9.10)
+        version: 3.0.2(prettier@3.10.3)
       synstate:
         specifier: workspace:*
         version: link:../synstate
@@ -5240,13 +5240,13 @@ importers:
         version: 1.64.1
       prettier:
         specifier: 'catalog:'
-        version: 3.9.10
+        version: 3.10.3
       prettier-plugin-organize-imports:
         specifier: 'catalog:'
-        version: 4.3.0(prettier@3.9.10)(typescript@6.0.3)
+        version: 4.3.0(prettier@3.10.3)(typescript@6.0.3)
       prettier-plugin-packagejson:
         specifier: 'catalog:'
-        version: 3.0.2(prettier@3.9.10)
+        version: 3.0.2(prettier@3.10.3)
       synstate:
         specifier: workspace:*
         version: link:../synstate
@@ -5298,13 +5298,13 @@ importers:
         version: 6.8.1(preact@10.29.8)
       prettier:
         specifier: 'catalog:'
-        version: 3.9.10
+        version: 3.10.3
       prettier-plugin-organize-imports:
         specifier: 'catalog:'
-        version: 4.3.0(prettier@3.9.10)(typescript@6.0.3)
+        version: 4.3.0(prettier@3.10.3)(typescript@6.0.3)
       prettier-plugin-packagejson:
         specifier: 'catalog:'
-        version: 3.0.2(prettier@3.9.10)
+        version: 3.0.2(prettier@3.10.3)
       synstate:
         specifier: workspace:*
         version: link:../synstate
@@ -5356,13 +5356,13 @@ importers:
         version: 1.64.1
       prettier:
         specifier: 'catalog:'
-        version: 3.9.10
+        version: 3.10.3
       prettier-plugin-organize-imports:
         specifier: 'catalog:'
-        version: 4.3.0(prettier@3.9.10)(typescript@6.0.3)
+        version: 4.3.0(prettier@3.10.3)(typescript@6.0.3)
       prettier-plugin-packagejson:
         specifier: 'catalog:'
-        version: 3.0.2(prettier@3.9.10)
+        version: 3.0.2(prettier@3.10.3)
       react:
         specifier: 'catalog:'
         version: 19.3.1
@@ -5423,13 +5423,13 @@ importers:
         version: 2.7.0
       prettier:
         specifier: 'catalog:'
-        version: 3.9.10
+        version: 3.10.3
       prettier-plugin-organize-imports:
         specifier: 'catalog:'
-        version: 4.3.0(prettier@3.9.10)(typescript@6.0.3)
+        version: 4.3.0(prettier@3.10.3)(typescript@6.0.3)
       prettier-plugin-packagejson:
         specifier: 'catalog:'
-        version: 3.0.2(prettier@3.9.10)
+        version: 3.0.2(prettier@3.10.3)
       tsx:
         specifier: 'catalog:'
         version: 4.23.15
@@ -5505,13 +5505,13 @@ importers:
         version: 1.64.1
       prettier:
         specifier: 'catalog:'
-        version: 3.9.10
+        version: 3.10.3
       prettier-plugin-organize-imports:
         specifier: 'catalog:'
-        version: 4.3.0(prettier@3.9.10)(typescript@6.0.3)
+        version: 4.3.0(prettier@3.10.3)(typescript@6.0.3)
       prettier-plugin-packagejson:
         specifier: 'catalog:'
-        version: 3.0.2(prettier@3.9.10)
+        version: 3.0.2(prettier@3.10.3)
       ts-repo-utils:
         specifier: workspace:*
         version: link:../ts-repo-utils
@@ -5587,13 +5587,13 @@ importers:
         version: 1.64.1
       prettier:
         specifier: 'catalog:'
-        version: 3.9.10
+        version: 3.10.3
       prettier-plugin-organize-imports:
         specifier: 'catalog:'
-        version: 4.3.0(prettier@3.9.10)(typescript@6.0.3)
+        version: 4.3.0(prettier@3.10.3)(typescript@6.0.3)
       prettier-plugin-packagejson:
         specifier: 'catalog:'
-        version: 3.0.2(prettier@3.9.10)
+        version: 3.0.2(prettier@3.10.3)
       react:
         specifier: 'catalog:'
         version: 19.3.1
@@ -5657,13 +5657,13 @@ importers:
         version: 1.64.1
       prettier:
         specifier: 'catalog:'
-        version: 3.9.10
+        version: 3.10.3
       prettier-plugin-organize-imports:
         specifier: 'catalog:'
-        version: 4.3.0(prettier@3.9.10)(typescript@6.0.3)
+        version: 4.3.0(prettier@3.10.3)(typescript@6.0.3)
       prettier-plugin-packagejson:
         specifier: 'catalog:'
-        version: 3.0.2(prettier@3.9.10)
+        version: 3.0.2(prettier@3.10.3)
       ts-repo-utils:
         specifier: workspace:*
         version: link:../ts-repo-utils
@@ -5712,13 +5712,13 @@ importers:
         version: 9.0.4
       prettier:
         specifier: 'catalog:'
-        version: 3.9.10
+        version: 3.10.3
       prettier-plugin-organize-imports:
         specifier: 'catalog:'
-        version: 4.3.0(prettier@3.9.10)(typescript@6.0.3)
+        version: 4.3.0(prettier@3.10.3)(typescript@6.0.3)
       prettier-plugin-packagejson:
         specifier: 'catalog:'
-        version: 3.0.2(prettier@3.9.10)
+        version: 3.0.2(prettier@3.10.3)
       ts-repo-utils:
         specifier: workspace:*
         version: link:../ts-repo-utils
@@ -5794,13 +5794,13 @@ importers:
         version: 9.0.4
       prettier:
         specifier: 'catalog:'
-        version: 3.9.10
+        version: 3.10.3
       prettier-plugin-organize-imports:
         specifier: 'catalog:'
-        version: 4.3.0(prettier@3.9.10)(typescript@6.0.3)
+        version: 4.3.0(prettier@3.10.3)(typescript@6.0.3)
       prettier-plugin-packagejson:
         specifier: 'catalog:'
-        version: 3.0.2(prettier@3.9.10)
+        version: 3.0.2(prettier@3.10.3)
       tsx:
         specifier: 'catalog:'
         version: 4.23.15
@@ -5855,13 +5855,13 @@ importers:
         version: 2.7.0
       prettier:
         specifier: 'catalog:'
-        version: 3.9.10
+        version: 3.10.3
       prettier-plugin-organize-imports:
         specifier: 'catalog:'
-        version: 4.3.0(prettier@3.9.10)(typescript@6.0.3)
+        version: 4.3.0(prettier@3.10.3)(typescript@6.0.3)
       prettier-plugin-packagejson:
         specifier: 'catalog:'
-        version: 3.0.2(prettier@3.9.10)
+        version: 3.0.2(prettier@3.10.3)
       ts-repo-utils:
         specifier: workspace:*
         version: link:../ts-repo-utils
@@ -5891,13 +5891,13 @@ importers:
         version: link:../eslint-plugin-ts-data-forge
       prettier:
         specifier: 'catalog:'
-        version: 3.9.10
+        version: 3.10.3
       prettier-plugin-organize-imports:
         specifier: 'catalog:'
-        version: 4.3.0(prettier@3.9.10)(typescript@6.0.3)
+        version: 4.3.0(prettier@3.10.3)(typescript@6.0.3)
       prettier-plugin-packagejson:
         specifier: 'catalog:'
-        version: 3.0.2(prettier@3.9.10)
+        version: 3.0.2(prettier@3.10.3)
       ts-repo-utils:
         specifier: workspace:*
         version: link:../ts-repo-utils
@@ -5918,13 +5918,13 @@ importers:
         version: link:../eslint-plugin-ts-fortress
       prettier:
         specifier: 'catalog:'
-        version: 3.9.10
+        version: 3.10.3
       prettier-plugin-organize-imports:
         specifier: 'catalog:'
-        version: 4.3.0(prettier@3.9.10)(typescript@6.0.3)
+        version: 4.3.0(prettier@3.10.3)(typescript@6.0.3)
       prettier-plugin-packagejson:
         specifier: 'catalog:'
-        version: 3.0.2(prettier@3.9.10)
+        version: 3.0.2(prettier@3.10.3)
       ts-data-forge:
         specifier: workspace:*
         version: link:../ts-data-forge
@@ -14652,8 +14652,8 @@ packages:
       prettier:
         optional: true
 
-  prettier@3.9.10:
-    resolution: {integrity: sha512-skGHTH1Yb9QvaTC4hWnRTzEYtCpApF0UMBPz+t/0ZPzP8ihefo/btKd+QA7pUE0fEwA1SbS/NmhyEcstdXOIdA==}
+  prettier@3.10.3:
+    resolution: {integrity: sha512-BTnIlluKDaNehpeqxmLdnGWzqQymkp9A7bk0oPcKBeXaTGreVa0Kc/Wmu/T1baKNCbxvDPBVCaRP4ZGCfL16QA==}
     engines: {node: '>=14'}
     hasBin: true
 
@@ -24833,7 +24833,7 @@ snapshots:
       js-yaml: 5.5.0
       lodash: 4.18.1
       minimist: 1.2.8
-      prettier: 3.9.10
+      prettier: 3.10.3
       tinyglobby: 0.2.17
 
   json-schema-traverse@0.4.1: {}
@@ -26460,23 +26460,23 @@ snapshots:
 
   prelude-ls@1.2.1: {}
 
-  prettier-plugin-organize-imports@4.3.0(prettier@3.9.10)(typescript@6.0.3):
+  prettier-plugin-organize-imports@4.3.0(prettier@3.10.3)(typescript@6.0.3):
     dependencies:
-      prettier: 3.9.10
+      prettier: 3.10.3
       typescript: 6.0.3
 
-  prettier-plugin-organize-imports@4.3.0(prettier@3.9.10)(typescript@7.0.2):
+  prettier-plugin-organize-imports@4.3.0(prettier@3.10.3)(typescript@7.0.2):
     dependencies:
-      prettier: 3.9.10
+      prettier: 3.10.3
       typescript: 7.0.2
 
-  prettier-plugin-packagejson@3.0.2(prettier@3.9.10):
+  prettier-plugin-packagejson@3.0.2(prettier@3.10.3):
     dependencies:
       sort-package-json: 3.7.1
     optionalDependencies:
-      prettier: 3.9.10
+      prettier: 3.10.3
 
-  prettier@3.9.10: {}
+  prettier@3.10.3: {}
 
   pretty-format@27.5.1:
     dependencies:

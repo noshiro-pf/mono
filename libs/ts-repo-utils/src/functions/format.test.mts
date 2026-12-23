@@ -295,6 +295,62 @@ describe(formatFiles, () => {
     }
   });
 
+  test('should read an .editorconfig written after an earlier call in the same directory', async () => {
+    vi.clearAllMocks();
+
+    vi.mocked(getGitRoot).mockResolvedValue(Result.ok(testDir));
+
+    // eslint-disable-next-line security/detect-non-literal-fs-filename
+    await fs.mkdir(testDir, { recursive: true });
+
+    try {
+      await createTestFile('.prettierrc', '{}\n');
+
+      const line =
+        'const sum = (first: number, second: number) => first + second;';
+
+      const file = await createTestFile('wide.ts', `${line}\n`);
+
+      // The first call resolves this directory's configuration with no
+      // `.editorconfig` in it, so the line stays as it is.
+      assert.isTrue(Result.isOk(await formatFiles([file], { silent: true })));
+
+      assert.strictEqual(await readTestFile(file), `${line}\n`);
+
+      await createTestFile(
+        '.editorconfig',
+        dedent`
+          root = true
+
+          [*.ts]
+          max_line_length = 40
+        `,
+      );
+
+      // `wide.ts` was resolved before, and `narrow.ts` is new in a directory
+      // whose missing `.editorconfig` was looked up before: both have to read
+      // the one now there.
+      const other = await createTestFile('narrow.ts', `${line}\n`);
+
+      assert.isTrue(
+        Result.isOk(await formatFiles([file, other], { silent: true })),
+      );
+
+      const wrapped = `${dedent`
+        const sum = (
+          first: number,
+          second: number,
+        ) => first + second;
+      `}\n` as const;
+
+      assert.strictEqual(await readTestFile(file), wrapped);
+
+      assert.strictEqual(await readTestFile(other), wrapped);
+    } finally {
+      await fs.rm(testDir, { recursive: true, force: true });
+    }
+  });
+
   test('should return ok for empty file list', async () => {
     vi.clearAllMocks();
 

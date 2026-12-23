@@ -41,6 +41,15 @@ export const formatFiles = async (
 
   conditionalEcho(`Formatting ${files.length} files...`);
 
+  // Prettier caches the configuration it resolves, `.editorconfig` included
+  // (since 3.10 also for each `.editorconfig` path it looked up, found or not,
+  // which a file new to that directory then shares), until told to forget it.
+  // Clearing it makes each call read the configuration as it stands, as a run
+  // of the CLI does. This also clears Prettier's plugin cache, and both are the
+  // process's: any other use of Prettier in it resolves its configuration and
+  // plugins again too.
+  await prettier.clearConfigCache();
+
   // Get git root for display purposes
   const gitRootResult = await getGitRoot({ silent: true });
 
