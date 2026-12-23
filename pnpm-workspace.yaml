@@ -211,10 +211,17 @@ update:
     - playwright
     - '@playwright/test'
 
-# Security fixes for transitive dependencies whose parents' ranges do not
-# reach a patched release. None of them is in what a published package
-# installs: they come through `firebase-tools`, `firebase`, `firebase-admin`,
-# Astro and `zenn-cli`.
+# Security fixes for transitive dependencies with a parent whose range does not
+# reach a patched release; an entry moves every other parent whose range
+# overlaps its selector too, as the next paragraph says. They come through
+# `firebase-tools`, `firebase`, `firebase-admin`, Astro, `zenn-cli`,
+# `vite-plugin-solid` and `@preact/preset-vite` (through `vite-prerender-plugin`
+# and `node-html-parser`). Overrides reach this workspace alone: a consumer of a
+# published package resolves its own. Today that matters only for `parse5`,
+# which `eslint-config-typed` brings through `eslint-plugin-unicorn` (78
+# declares `^8.0.1`, as its latest release does, so a consumer moves to 8.1.1 by
+# updating their own lockfile); no published package reaches the other entries'
+# parents.
 #
 # pnpm applies an entry to every parent whose declared range intersects the
 # selector, whatever the lockfile resolved, so the lockfile cannot say when one
@@ -235,6 +242,26 @@ update:
 #   `exegesis` and `rimraf` 5, which `firebase-admin` brings too). `glob` 14
 #   rather than the patched 13.0.7, because 13 asks for `minimatch` 10, which
 #   has an advisory of its own, and 14 for a patched 11.
+# - `parse5` 8.1.1 is the first release outside the advisory's range, which
+#   covers 7 and 8 before 8.1.1. `cheerio` 1.2.0 and the
+#   `parse5-htmlparser2-tree-adapter` and `parse5-parser-stream` it brings
+#   (through `zenn-cli`) and `babel-plugin-jsx-dom-expressions` (through
+#   `vite-plugin-solid`) ask for 7; `eslint-plugin-unicorn` (`^8.0.1`),
+#   `hast-util-from-html` (`^8.0.0`) and `hast-util-raw` (`^8.1.0`, through
+#   Astro) ask for 8. Those 8 ranges always reach into the selector, so the
+#   entry stays while a parent declares one, as for `websocket-driver`. cheerio
+#   parses and streams the same on 8 (Zenn's preview renders the same articles),
+#   and Solid's JSX compiles to the same output; only
+#   `babel-plugin-jsx-dom-expressions`' check of static markup differs, which
+#   now warns of an attribute holding `<` or `>` (none in
+#   `synstate-dom-benchmark` has one), since 8 escapes them. 8 is ESM only,
+#   which these CommonJS parents load through `require`, unflagged since
+#   Node 22.12.
+#
+# `domutils` 3 is not overridden: `css-select` 5 fails on 4 (`adapter.isTag is
+# not a function`), and `cheerio` 1.2.0 and the `htmlparser2` 10 it brings
+# (through `zenn-cli`) and `css-select` 5 and 6 (through `cheerio-select`,
+# `node-html-parser` and Astro's `svgo`) still ask for 3.
 #
 # `minimatch` is not overridden: 11 removed `matchOne`, which `typedoc` 0.28
 # calls, and other parents declare 10 as well in their `package.json`, so an
@@ -242,6 +269,7 @@ update:
 overrides:
   'css-what@<8.1.0': ^8.1.0
   'glob@>=9.0.0 <13.0.7': ^14.0.9
+  'parse5@>=7.0.0 <8.1.1': ^8.1.1
   'tar@<8.0.2': ^8.0.2
   'websocket-driver@<0.8.3': '>=0.8.3'
 
