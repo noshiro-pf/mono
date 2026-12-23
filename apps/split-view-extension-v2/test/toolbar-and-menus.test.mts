@@ -10,6 +10,8 @@ import {
   parseOpenViews,
   pullRequestOf,
   pullRequestTitleOf,
+  reopenMenuTitle,
+  reopenQuery,
   splitMenuTitle,
   splitOpenQuery,
   splitOpenRequestOf,
@@ -131,6 +133,35 @@ describe('context menu', () => {
         tabTitle: undefined,
       }),
     ).toBeUndefined();
+  });
+
+  test('reopen: titles follow the UI language', () => {
+    expect(reopenMenuTitle('ja-JP')).toBe('Split View で開き直す');
+
+    expect(reopenMenuTitle('en-US')).toBe('Reopen in Split View');
+  });
+
+  test('reopen: the page alone in one pane', () => {
+    expect(
+      reopenQuery({ pageUrl: 'https://a.example/?q=1#x', tabTitle: 'A' }),
+    ).toBe('?layout=p&url=https%3A%2F%2Fa.example%2F%3Fq%3D1%23x&name=A');
+
+    expect(reopenQuery({ pageUrl: 'https://a.example/', tabTitle: '' })).toBe(
+      '?layout=p&url=https%3A%2F%2Fa.example%2F',
+    );
+
+    expect(
+      reopenQuery({ pageUrl: 'chrome://newtab', tabTitle: 'New Tab' }),
+    ).toBeUndefined();
+
+    expect(
+      reopenQuery({
+        pageUrl: 'chrome-extension://id/split.html?ws=a',
+        tabTitle: undefined,
+      }),
+    ).toBeUndefined();
+
+    expect(reopenQuery({ pageUrl: undefined, tabTitle: 'A' })).toBeUndefined();
   });
 
   test('a split from inside a split view', () => {
