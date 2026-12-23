@@ -1,5 +1,11 @@
 # eslint-plugin-ts-restrictions
 
+## 1.0.7
+
+### Patch Changes
+
+- 4f942dd: Update dependencies
+
 ## 1.0.6
 
 ### Patch Changes

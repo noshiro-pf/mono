@@ -1,5 +1,13 @@
 ## [5.8.4](https://github.com/noshiro-pf/eslint-config-typed/compare/v5.8.3...v5.8.4) (2026-08-09)
 
+## 7.16.2
+
+### Patch Changes
+
+- 4f942dd: Update dependencies
+- Updated dependencies [4f942dd]
+    - eslint-plugin-ts-restrictions@1.0.7
+
 ## 7.16.1
 
 ### Patch Changes
