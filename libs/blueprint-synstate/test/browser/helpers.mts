@@ -140,6 +140,18 @@ export const type = (mut_input: HTMLInputElement, value: string): void => {
   mut_input.dispatchEvent(new Event('input', { bubbles: true }));
 };
 
+/**
+ * The `keyCode` of 229 a browser gives a `keydown` an input method may have
+ * handled: Safari's Enter or Escape just after `compositionend` (`isComposing`
+ * already false), and the keys of Android's virtual keyboards. The IME guards
+ * read it on Enter and Escape alone, so any other key carrying it is the
+ * field's. `keyCode` is deprecated, and 229 in it is the only way to say so.
+ */
+export const imeProcessing: Readonly<KeyboardEventInit> = {
+  // eslint-disable-next-line @typescript-eslint/no-deprecated
+  keyCode: 229,
+} as const;
+
 /** Fires a `keydown` of `key`, and returns whether it was not cancelled. */
 export const press = (
   target: Element,

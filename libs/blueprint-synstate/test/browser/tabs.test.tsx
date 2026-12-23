@@ -1,7 +1,14 @@
 import { Tabs, tabTitleId } from 'blueprint-synstate';
 import { map } from 'synstate';
 import { constant } from 'synstate-dom';
-import { all, controlled, mountInto, one, press } from './helpers.mjs';
+import {
+  all,
+  controlled,
+  imeProcessing,
+  mountInto,
+  one,
+  press,
+} from './helpers.mjs';
 
 describe(Tabs, () => {
   const tabs = [
@@ -255,7 +262,7 @@ describe(Tabs, () => {
     );
 
     // Safari's, sent after compositionend.
-    assert.isTrue(press(titles[1] ?? container, 'Enter', { keyCode: 229 }));
+    assert.isTrue(press(titles[1] ?? container, 'Enter', imeProcessing));
 
     assert.deepStrictEqual(changes, []);
 

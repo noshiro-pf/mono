@@ -2,7 +2,15 @@ import { NumericInput, NumericInputView } from 'blueprint-synstate';
 import { createState } from 'synstate';
 import { constant, type Bindable } from 'synstate-dom';
 import { cdp } from 'vitest/browser';
-import { all, mountInto, one, press, settle, type } from './helpers.mjs';
+import {
+  all,
+  imeProcessing,
+  mountInto,
+  one,
+  press,
+  settle,
+  type,
+} from './helpers.mjs';
 
 describe(NumericInputView, () => {
   test('draws Blueprint’s markup and hands every keystroke on as text, holding none', () => {
@@ -457,7 +465,7 @@ describe(NumericInput, () => {
     assert.isTrue(press(input, 'ArrowDown', { isComposing: true }));
 
     // Safari's Enter that confirms a composition, after it has ended.
-    press(input, 'Enter', { keyCode: 229 });
+    press(input, 'Enter', imeProcessing);
 
     assert.strictEqual(input.value, '12');
 
@@ -469,7 +477,9 @@ describe(NumericInput, () => {
   test('an arrow key with the key code of an input method steps, as Android’s virtual keyboard sends every key', () => {
     const { input, changes, unmount } = setUp(3);
 
-    assert.isFalse(press(input, 'ArrowUp', { code: 'ArrowUp', keyCode: 229 }));
+    assert.isFalse(
+      press(input, 'ArrowUp', { ...imeProcessing, code: 'ArrowUp' }),
+    );
 
     document.dispatchEvent(
       new KeyboardEvent('keyup', { key: 'ArrowUp', code: 'ArrowUp' }),

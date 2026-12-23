@@ -7,6 +7,7 @@ import {
   controlled,
   dayButton,
   fixNow,
+  imeProcessing,
   mountInto,
   nextFrame,
   one,
@@ -816,10 +817,10 @@ describe(DateInput, () => {
     press(input, 'Enter', { isComposing: true });
 
     // Safari's, after the composition has ended.
-    press(input, 'Enter', { keyCode: 229 });
+    press(input, 'Enter', imeProcessing);
 
     // Safari's Escape that cancels a composition, which leaves the input.
-    press(input, 'Escape', { keyCode: 229 });
+    press(input, 'Escape', imeProcessing);
 
     assert.strictEqual(document.activeElement, input);
 
@@ -853,7 +854,7 @@ describe(DateInput, () => {
     press(hour, 'Escape', { isComposing: true });
 
     // Safari's, after the composition has ended.
-    press(hour, 'Escape', { keyCode: 229 });
+    press(hour, 'Escape', imeProcessing);
 
     await settle();
 
