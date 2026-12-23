@@ -452,7 +452,7 @@ export const createI18n = <
       .finally(() => {
         mut_loading.delete(l);
       })
-      .catch(() => {});
+      .catch(() => undefined);
 
     return promise;
   };
