@@ -110,6 +110,16 @@ export default [
     } satisfies Partial<EslintTsTypeForgeRules>,
   },
 
+  {
+    // ts-morph declares its node classes on mixins, through which the rule
+    // cannot see that they extend `Node`, so it reports every node this
+    // package passes on.
+    files: ['**/*.mts'],
+    rules: defineKnownRules({
+      '@typescript-eslint/no-unsafe-class-instance-assignment': 'off',
+    }),
+  },
+
   // Last, so that nothing above turns these back on.
   eslintConfigOffForOxlint,
 ] satisfies readonly FlatConfig[];

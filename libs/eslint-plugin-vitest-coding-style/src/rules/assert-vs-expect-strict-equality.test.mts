@@ -65,11 +65,13 @@ test('`assert.deepStrictEqual` ignores the prototype; `toStrictEqual` does not',
   const point = new Point();
 
   // A class instance and a plain object literal of the same shape are equal.
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-class-instance-assignment -- the literal standing in for a `Point` is what this test compares
   assert.deepStrictEqual(point, { x: 1, y: 2 });
 
   expect(point).not.toStrictEqual({ x: 1, y: 2 });
 
   // So are two instances of unrelated classes.
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-class-instance-assignment -- the `Vector` standing in for a `Point` is what this test compares
   assert.deepStrictEqual(point, new Vector());
 
   expect(point).not.toStrictEqual(new Vector());

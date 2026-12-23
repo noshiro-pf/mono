@@ -12,7 +12,14 @@ import {
 import { createState, map } from 'synstate';
 import { constant, If } from 'synstate-dom';
 import { Optional } from 'ts-data-forge';
-import { mountInto, nextFrame, one, press, settle } from './helpers.mjs';
+import {
+  imeProcessing,
+  mountInto,
+  nextFrame,
+  one,
+  press,
+  settle,
+} from './helpers.mjs';
 
 describe(Button, () => {
   test('is disabled, with a spinner, while it is loading', () => {
@@ -210,7 +217,7 @@ describe(AnchorButton, () => {
 
     // The Enter that confirms a conversion, and Safari's after
     // `compositionend`.
-    for (const init of [{ isComposing: true }, { keyCode: 229 }]) {
+    for (const init of [{ isComposing: true }, imeProcessing]) {
       assert.isTrue(press(anchor, 'Enter', init));
 
       anchor.dispatchEvent(

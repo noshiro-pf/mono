@@ -667,7 +667,7 @@ const attachedRange = (
 
     if (
       mut_start.loc.start.line - comment.loc.end.line > 1 ||
-      (before !== null && before.loc.end.line === comment.loc.start.line)
+      before?.loc.end.line === comment.loc.start.line
     ) {
       break;
     }

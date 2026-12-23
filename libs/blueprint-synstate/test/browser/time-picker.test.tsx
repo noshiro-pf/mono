@@ -1,5 +1,13 @@
 import { TimePicker } from 'blueprint-synstate';
-import { all, controlled, mountInto, one, press, type } from './helpers.mjs';
+import {
+  all,
+  controlled,
+  imeProcessing,
+  mountInto,
+  one,
+  press,
+  type,
+} from './helpers.mjs';
 
 describe(TimePicker, () => {
   test('draws Blueprint’s markup, the minute in two digits and the hour not', () => {
@@ -126,7 +134,7 @@ describe(TimePicker, () => {
     assert.isTrue(press(minute, 'ArrowUp', { isComposing: true }));
 
     // Safari's Enter that confirms a composition, after it has ended.
-    assert.isTrue(press(minute, 'Enter', { keyCode: 229 }));
+    assert.isTrue(press(minute, 'Enter', imeProcessing));
 
     assert.deepStrictEqual(changes, []);
 
@@ -147,7 +155,7 @@ describe(TimePicker, () => {
       'input.bp6-timepicker-minute',
     );
 
-    assert.isFalse(press(minute, 'ArrowUp', { keyCode: 229 }));
+    assert.isFalse(press(minute, 'ArrowUp', imeProcessing));
 
     assert.deepStrictEqual(changes, ['10:31']);
 

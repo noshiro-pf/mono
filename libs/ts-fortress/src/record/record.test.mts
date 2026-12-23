@@ -193,7 +193,6 @@ describe(record, () => {
 
       const resultValue1 = Result.unwrapThrow(result);
 
-      // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion
       assert.deepStrictEqual(resultValue1 as UnknownRecord, {
         year: 2023,
         month: 6,
@@ -499,7 +498,6 @@ describe('partial record', () => {
 
       const resultValue3 = Result.unwrapThrow(result);
 
-      // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion
       assert.deepStrictEqual(resultValue3 as UnknownRecord, {
         year: 2024,
         month: 8,

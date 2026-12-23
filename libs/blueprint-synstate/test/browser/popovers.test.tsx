@@ -22,6 +22,7 @@ import { userEvent } from 'vitest/browser';
 import { mountBlueprint } from './blueprint-cases.js';
 import {
   freezeAnimations,
+  imeProcessing,
   mountInto,
   one,
   press,
@@ -429,7 +430,7 @@ describe(Popover, () => {
 
     assert.isTrue(press(item, 'Enter', { isComposing: true }));
 
-    assert.isTrue(press(item, 'Enter', { keyCode: 229 }));
+    assert.isTrue(press(item, 'Enter', imeProcessing));
 
     assert.deepStrictEqual(mut_clicks, []);
 
