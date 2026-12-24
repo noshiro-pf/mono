@@ -28,8 +28,8 @@ catalog:
   dedent: 1.7.2
   esbuild: 0.28.2
   eslint: 10.17.0
-  firebase-tools: 15.40.0
-  immer: 11.2.14
+  firebase-tools: 16.0.0
+  immer: 11.2.15
   jiti: 2.7.0
   jotai: 3.1.0
   markdownlint: 0.42.2
@@ -55,7 +55,7 @@ catalog:
   typedoc-github-theme: 0.4.0
   typescript: 6.0.3
   valtio: 2.3.2
-  vite: 8.4.3
+  vite: 8.4.4
   vitest: 5.1.2
   zustand: 5.1.0
 
