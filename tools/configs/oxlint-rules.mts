@@ -90,10 +90,6 @@ export const eslintRulesMovedToOxlint = {
   'for-direction': 'error',
   'func-name-matching': ['error', 'always'],
   'grouped-accessor-pairs': ['error', 'anyOrder', { enforceForTSTypes: false }],
-  'import-x/newline-after-import': [
-    'error',
-    { considerComments: false, count: 1 },
-  ],
   'import-x/no-amd': 'error',
   'import-x/no-cycle': 'error',
   'import-x/no-dynamic-require': 'error',
