@@ -1237,7 +1237,14 @@ export const cases: readonly Case[] = [
       ['a range', ['2026-10-10', '2026-10-20'], {}],
       ['only a start', ['2026-10-10', ''], {}],
       ['an end before the start', ['2026-10-20', '2026-10-10'], {}],
-      ['out of range', ['2026-10-10', '2026-10-20'], { maxDate: '2026-10-15' }],
+      // A day out of range is drawn differently on purpose: Blueprint reads
+      // "Out of range" where this library shows the date as an error, which
+      // date-range.test.tsx compares. Here the bounds hold both days.
+      [
+        'within its bounds',
+        ['2026-10-10', '2026-10-14'],
+        { maxDate: '2026-10-15' },
+      ],
       ['disabled and filling', ['', ''], { disabled: true, fill: true }],
     ] as const satisfies readonly RangeCase[]
   ).map(([name, [start, end], options]: RangeCase): Case => [
