@@ -5,6 +5,7 @@ import {
 } from '@typescript-eslint/utils';
 import { isLocallyBound } from 'eslint-rule-forge';
 import { Arr } from 'ts-data-forge';
+import type { ReservedTypeName } from './constants.mjs';
 import { resolveTypeName, type ImportStyle } from './import-style.mjs';
 import { buildTypeImportFix } from './import-utils.mjs';
 
@@ -14,7 +15,10 @@ import { buildTypeImportFix } from './import-utils.mjs';
  * The ts-type-forge replacements offered for one standard-library type, in the
  * order they are suggested.
  */
-export type StdTypeAlternatives = ReadonlyMap<string, readonly string[]>;
+export type StdTypeAlternatives = ReadonlyMap<
+  string,
+  readonly ReservedTypeName[]
+>;
 
 /**
  * Reports a reference to a banned standard-library type and offers one
@@ -62,13 +66,12 @@ export const reportStdTypeReference = <MessageIds extends string>(
       for (const candidate of candidates) {
         const target = resolveTypeName(
           context.sourceCode,
-          typeName,
           candidate,
           importStyle,
         );
 
-        // The replacement name is bound to something else where it would be
-        // written, so rewriting to it would resolve to the wrong declaration.
+        // The replacement name is bound to something else in this file, so
+        // rewriting to it could resolve to the wrong declaration.
         if (target !== undefined) {
           yield {
             messageId: messageIds.suggestion,

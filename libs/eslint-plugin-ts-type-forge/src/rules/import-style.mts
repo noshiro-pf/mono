@@ -1,11 +1,8 @@
-import type { TSESLint, TSESTree } from '@typescript-eslint/utils';
-import {
-  getImportDeclarations,
-  getImportedLocalName,
-  hasForeignBinding,
-} from 'eslint-rule-forge';
-import { TS_TYPE_FORGE_MODULE } from './constants.mjs';
-import { hasConflictingDeclaration } from './import-utils.mjs';
+import type { TSESLint } from '@typescript-eslint/utils';
+import { getImportDeclarations, getImportedLocalName } from 'eslint-rule-forge';
+import { Arr } from 'ts-data-forge';
+import { TS_TYPE_FORGE_MODULE, type ReservedTypeName } from './constants.mjs';
+import { foreignDefinitionsOf } from './reserved-type-names.mjs';
 
 /* eslint-disable @typescript-eslint/prefer-readonly-parameter-types */
 
@@ -33,20 +30,19 @@ export const IMPORT_STYLE_SCHEMA_PROPERTY: JsonSchema = {
 };
 
 /**
- * Resolves how a ts-type-forge type name should be written at `node`, and
+ * Resolves how a ts-type-forge type name should be written in this file, and
  * whether the fix has to add an import for it.
  *
- * Returns `undefined` when the name the fix would write is bound to something
- * else where it is written: at the top of the file (a local alias, an import
- * from another module, or another ts-type-forge export imported under the
- * name), or by a type parameter, type alias or interface around `node` —
- * rewriting to it would then silently resolve to the wrong declaration, which
- * is exactly what happens inside ts-type-forge's own sources.
+ * Returns `undefined` when the name the fix would write (the canonical one, or
+ * the local name of an existing ts-type-forge import of it) is bound to
+ * something else anywhere in the file ({@link foreignDefinitionsOf}): at the top
+ * level or by a type parameter, type alias or interface around the rewrite, it
+ * would make the rewritten type resolve to the wrong declaration, and elsewhere
+ * a rename of that binding could. `no-reserved-type-name` reports the binding.
  */
 export const resolveTypeName = (
-  sourceCode: TSESLint.SourceCode,
-  node: TSESTree.Node,
-  canonicalName: string,
+  sourceCode: Readonly<TSESLint.SourceCode>,
+  canonicalName: ReservedTypeName,
   importStyle: ImportStyle,
 ): Readonly<{ localName: string; needsImport: boolean }> | undefined => {
   const importedLocalName = getImportedLocalName(
@@ -56,20 +52,9 @@ export const resolveTypeName = (
 
   const localName = importedLocalName ?? canonicalName;
 
-  // An import of another ts-type-forge export under the name is not foreign to
-  // `hasForeignBinding`, so the top level is read on its own.
-  const isBoundElsewhere =
-    (importedLocalName === undefined &&
-      hasConflictingDeclaration(sourceCode.ast, canonicalName)) ||
-    hasForeignBinding(
-      sourceCode,
-      node,
-      localName,
-      TS_TYPE_FORGE_MODULE,
-      'type',
-    );
-
-  return isBoundElsewhere
+  return Arr.isNonEmpty(
+    foreignDefinitionsOf(sourceCode, localName, canonicalName),
+  )
     ? undefined
     : {
         localName,

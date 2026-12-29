@@ -9,7 +9,10 @@ import {
   isLocallyBound,
 } from 'eslint-rule-forge';
 import { Arr } from 'ts-data-forge';
-import { TS_TYPE_FORGE_MODULE } from './constants.mjs';
+import {
+  MUTABLE_RECORD_TYPE_NAME,
+  TS_TYPE_FORGE_MODULE,
+} from './constants.mjs';
 import {
   DEFAULT_IMPORT_STYLE,
   IMPORT_STYLE_SCHEMA_PROPERTY,
@@ -36,8 +39,6 @@ const WRAPPED_RECORD_NAMES = [
 ] as const;
 
 const MUTABLE_TYPE_NAME = 'Mutable';
-
-const MUTABLE_RECORD_TYPE_NAME = 'MutableRecord';
 
 export const preferCanonicalMutableRecord: TSESLint.RuleModule<
   MessageIds,

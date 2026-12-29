@@ -10,6 +10,7 @@ import type { ESLintFlatConfig, ESLintPlugin } from './types.mjs';
  * repeats it.
  */
 const recommendedRules = {
+  'ts-type-forge/no-reserved-type-name': 'error',
   'ts-type-forge/no-side-effect-import': 'error',
   'ts-type-forge/prefer-canonical-length-constrained-tuple': 'error',
   'ts-type-forge/prefer-canonical-mutable-record': 'error',

@@ -1,5 +1,9 @@
 import type { TSESLint } from '@typescript-eslint/utils';
 import {
+  READONLY_OR_MUTABLE_RECORD_ALTERNATIVES,
+  type ReservedTypeName,
+} from './constants.mjs';
+import {
   DEFAULT_IMPORT_STYLE,
   IMPORT_STYLE_SCHEMA_PROPERTY,
 } from './import-style.mjs';
@@ -21,9 +25,10 @@ type MessageIds = 'useReadonlyOrMutableRecord' | 'replaceWith';
  * mutability of every record type spelled with it is decided by whoever reads
  * it. The ts-type-forge pair spells it out.
  */
-const ALTERNATIVES: StdTypeAlternatives = new Map<string, readonly string[]>([
-  ['Record', ['ReadonlyRecord', 'MutableRecord']],
-]);
+const ALTERNATIVES: StdTypeAlternatives = new Map<
+  string,
+  readonly ReservedTypeName[]
+>(READONLY_OR_MUTABLE_RECORD_ALTERNATIVES);
 
 export const preferReadonlyOrMutableRecord: TSESLint.RuleModule<
   MessageIds,

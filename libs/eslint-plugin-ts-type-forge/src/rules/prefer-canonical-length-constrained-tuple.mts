@@ -8,6 +8,7 @@ import {
   MUTABLE_MIN_LENGTH_TUPLE_TYPE_NAME,
   MUTABLE_NON_EMPTY_TUPLE_TYPE_NAME,
   NON_EMPTY_TUPLE_TYPE_NAME,
+  type ReservedTypeName,
 } from './constants.mjs';
 import {
   DEFAULT_IMPORT_STYLE,
@@ -132,7 +133,7 @@ const canonicalNameFor = (
   // `UniformTupleShape` carries a `TSESTree.Node`, which is not deeply readonly.
   // eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
   shape: UniformTupleShape,
-): string | undefined => {
+): ReservedTypeName | undefined => {
   const { isReadonly, hasRest, fixedCount } = shape;
 
   if (hasRest) {

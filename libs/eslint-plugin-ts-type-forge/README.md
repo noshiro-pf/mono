@@ -79,13 +79,14 @@ export default [
 
 ## Rules
 
-| Rule                                        | Fix        | Description                                                                                                            |
-| :------------------------------------------ | :--------- | :--------------------------------------------------------------------------------------------------------------------- |
-| `prefer-canonical-length-constrained-tuple` | autofix    | Replace hand-rolled uniform tuple spellings with the canonical ts-type-forge tuple type.                               |
-| `prefer-canonical-mutable-record`           | autofix    | Replace `Mutable<Record<K, V>>` with the canonical `MutableRecord<K, V>`.                                              |
-| `prefer-strict-or-relaxed-utility-type`     | suggestion | Replace `Exclude` / `Extract` / `Omit` / `Pick` with the `Strict*` or `Relaxed*` variant.                              |
-| `prefer-readonly-or-mutable-record`         | suggestion | Replace `Record` with `ReadonlyRecord` or `MutableRecord`.                                                             |
-| `no-side-effect-import`                     | autofix    | Remove a side-effect-only `import 'ts-type-forge';`, which binds no name and has no runtime entry point to resolve to. |
+| Rule                                        | Fix        | Description                                                                                                             |
+| :------------------------------------------ | :--------- | :---------------------------------------------------------------------------------------------------------------------- |
+| `prefer-canonical-length-constrained-tuple` | autofix    | Replace hand-rolled uniform tuple spellings with the canonical ts-type-forge tuple type.                                |
+| `prefer-canonical-mutable-record`           | autofix    | Replace `Mutable<Record<K, V>>` with the canonical `MutableRecord<K, V>`.                                               |
+| `prefer-strict-or-relaxed-utility-type`     | suggestion | Replace `Exclude` / `Extract` / `Omit` / `Pick` with the `Strict*` or `Relaxed*` variant.                               |
+| `prefer-readonly-or-mutable-record`         | suggestion | Replace `Record` with `ReadonlyRecord` or `MutableRecord`.                                                              |
+| `no-side-effect-import`                     | autofix    | Remove a side-effect-only `import 'ts-type-forge';`, which binds no name and has no runtime entry point to resolve to.  |
+| `no-reserved-type-name`                     | —          | Forbid binding a name the fixes above write (`MutableRecord`, `StrictOmit`, …) to anything but that ts-type-forge type. |
 
 ### `prefer-canonical-length-constrained-tuple`
 
@@ -133,8 +134,9 @@ better as-is than `FixedLengthTuple<1, V>`.
 - labelled members (`readonly [head: V, ...tail: V[]]`), because rewriting them
   would silently drop the labels;
 - optional members (`readonly [V, V?]`) and rest-only tuples (`[...V[]]`);
-- files that already bind the target name to something else (a local alias, or
-  an import from another module);
+- files that bind the target name to something else anywhere (a local alias, a
+  type parameter, an import from another module), which
+  [`no-reserved-type-name`](#no-reserved-type-name) reports;
 - tuples whose element types lead back to the declaration they sit in — a type
   alias, an interface, a class, a function or a variable — directly or through
   other declarations of the file, because the rewrite can make that type
@@ -219,7 +221,11 @@ type Counters = MutableRecord<string, number>;
 - qualified names (`Utils.Pick<…>`) — they never denote the standard-library
   type;
 - files that declare or import their own `Pick` / `Record` / …, for the same
-  reason;
+  reason (typescript-eslint's `no-shadow` with `builtinGlobals: true` and
+  `ignoreTypeValueShadow: false` reports such a declaration);
+- a replacement whose name the file binds to something else anywhere, which
+  [`no-reserved-type-name`](#no-reserved-type-name) reports: the other one is
+  still suggested;
 - the choice itself: replacing `Exclude` with `StrictExclude` can turn working
   code into a compile error, and `Record` maps onto two different types, so
   these rules report **suggestions** rather than an autofix. Editors offer both
@@ -246,11 +252,42 @@ The fix deletes the import along with its line. Only the bare specifier matches:
 `compilerOptions.types` or `/// <reference types="ts-type-forge/global" />` — is
 left alone, as is every other module.
 
+### `no-reserved-type-name`
+
+The rules above write sixteen ts-type-forge names: the six `*Tuple` types,
+`ReadonlyRecord` / `MutableRecord`, and the `Strict*` / `Relaxed*` pairs of
+`Exclude`, `Extract`, `Omit` and `Pick`. Where the file binds one of them to
+something else, the name a fix writes would mean that binding, so the fix stays
+out of the file. This rule reports the binding instead of leaving the rewrite
+missing with no word: wherever the plugin is on, these names mean the
+ts-type-forge types. Any binding counts, at any level and in either meaning — a
+type alias, an interface, a class, an enum, a type parameter, a variable, a
+parameter, an import from another module, or another ts-type-forge export
+imported under the name. Only `import { MutableRecord } from 'ts-type-forge'`
+(or the name used without a binding, under `ts-type-forge/global`) is left
+alone. A file that imports one of these types under another name
+(`import { NonEmptyTuple as NET } from 'ts-type-forge'`) has the fixes write
+that name, so any other binding of `NET` in the file is reported too. An enum
+member counts as well, since a type name inside its enum resolves to it. So does
+a parameter of a signature with no body (a function type, a method signature, an
+overload): its name is only a label, but the name is reserved all the same.
+
+```ts
+// ❌ the fixes would write `MutableRecord` and `StrictPick` here
+type MutableRecord<K extends PropertyKey, V> = Record<K, V>;
+type Wrap<StrictPick> = readonly [StrictPick];
+
+// ✅
+type Wrap<T> = readonly [T];
+```
+
+The rename is left to you, so there is no fix.
+
 ## Options
 
 `importStyle` is accepted by every rule that rewrites a type; `maxLength` only
-by `prefer-canonical-length-constrained-tuple`. `no-side-effect-import` takes no
-options.
+by `prefer-canonical-length-constrained-tuple`. `no-side-effect-import` and
+`no-reserved-type-name` take no options.
 
 | Option        | Type                  | Default   | Description                                                         |
 | :------------ | :-------------------- | :-------- | :------------------------------------------------------------------ |
