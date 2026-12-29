@@ -45,7 +45,7 @@ const nodeRuntime = '22';
 const watch = process.argv.includes('--watch');
 
 const buildOptions = {
-  entryPoints: [path.resolve(packageRoot, 'src/index.mts')],
+  entryPoints: [path.resolve(packageRoot, 'src/main.mts')],
   bundle: true,
   format: 'esm',
   platform: 'node',

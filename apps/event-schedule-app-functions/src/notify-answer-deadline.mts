@@ -224,7 +224,7 @@ export const notifyAfterAnswerDeadline = async (
 
 /**
  * The time limit the function running `notifyAfterAnswerDeadline` is deployed
- * with (`index.mts`), which the budgets below are cut from.
+ * with (`main.mts`), which the budgets below are cut from.
  */
 export const closingMailTimeoutSeconds = 120;
 

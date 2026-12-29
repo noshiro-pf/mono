@@ -22,7 +22,7 @@
     "fmt": "pnpm run fix:fmt",
     "gen": "run-s gen:index",
     "gen:index": "run-s gen:index:src fix:fmt",
-    "gen:index:src": "pnpm run z:gen-index-ts ./src --index-ext .mts --export-ext .mjs --target-ext .mts --preserve index.mts",
+    "gen:index:src": "pnpm run z:gen-index-ts ./src --index-ext .mts --export-ext .mjs --target-ext .mts --min-depth 1",
     "test": "pnpm run check:test",
     "watch:build": "tsx --tsconfig ../../tools/configs/tsconfig.tsx.json ./scripts/build.mts --watch",
     "watch:test": "vitest --config ./configs/vitest.config.mts watch",

@@ -119,18 +119,19 @@
       "project": ["src/**/*.mts", "test/**/*.mts"],
     },
 
-    // The Sumi lint oxlint preset. The package entry is the runner helper
-    // and rule-ID mapping the conformance corpus imports; src/plugin/index.mts
-    // is the JS plugin oxlint itself loads (from dist/, through
-    // oxlintrc.jsonc — a string reference knip cannot follow).
     "languages/sumi/checker": {
       "entry": ["src/entry-point.mts", "test/**/*.test.mts"],
       "project": ["src/**/*.mts", "test/**/*.mts"],
     },
+
+    // The Sumi lint oxlint preset. The package entry is the runner helper
+    // and rule-ID mapping the conformance corpus imports; src/plugin/plugin.mts
+    // is the JS plugin oxlint itself loads (from dist/, through
+    // oxlintrc.jsonc — a string reference knip cannot follow).
     "languages/sumi/oxlint-config": {
       "entry": [
         "src/entry-point.mts",
-        "src/plugin/index.mts",
+        "src/plugin/plugin.mts",
         "test/**/*.test.mts",
       ],
       "project": ["src/**/*.mts", "test/**/*.mts"],
@@ -413,7 +414,7 @@
     // Not an Astro site like the entry below assumes: Cloud Functions with a
     // single entry point, bundled by `scripts/build.mts`.
     "apps/event-schedule-app-functions": {
-      "entry": ["src/index.mts", "scripts/**/*.mts", "configs/*.mts"],
+      "entry": ["src/main.mts", "scripts/**/*.mts", "configs/*.mts"],
       "project": ["**/*.mts"],
     },
 
@@ -730,7 +731,7 @@
     // Not an Astro site like the entry above assumes: a Node program with a
     // single entry point.
     "apps/poll-discord-app": {
-      "entry": ["src/index.mts", "scripts/**/*.mts", "configs/*.mts"],
+      "entry": ["src/cmd/start.mts", "scripts/**/*.mts", "configs/*.mts"],
       "project": ["**/*.mts"],
     },
 
