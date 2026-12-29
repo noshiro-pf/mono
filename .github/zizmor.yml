@@ -1,0 +1,24 @@
+# What `check:root:zizmor` (tools/scripts/cmd/check-zizmor.mts) changes of
+# zizmor's own defaults, each with its reason. A finding wrong for one line is
+# silenced on that line instead, with `# zizmor: ignore[<audit>] <why>`.
+rules:
+  # zizmor asks a composite action for a commit SHA, since the workflow
+  # lockfile it knows of covers workflows only. Here a tag (`vX.Y.Z`) is the
+  # pin everywhere: `.github/workflows/actions.lock` records the commit of every
+  # tag a workflow reaches, the composite actions' included (listed under each
+  # workflow that uses them), and `verify-lockfile.yml` fails a pull request
+  # whose tag no longer points there. A SHA in `action.yml` would be a second
+  # record of the same pin for `update-actions` to keep in step.
+  unpinned-uses:
+    config:
+      policies:
+        '*': ref-pin
+
+  # The `$/…` form for a reusable workflow of this repository. The workflows
+  # call `./.github/workflows/check-gates.yml` and `check-result.yml` in the
+  # `./…` form, which runs the same file at the same commit; `$/` is required
+  # only of an action that uses others (`actions.lock`, see
+  # `check:root:actionlint`). Moving 13 calls to another form is a change of
+  # its own, not this check's.
+  self-repository:
+    disable: true
