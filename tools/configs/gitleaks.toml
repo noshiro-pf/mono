@@ -10,7 +10,13 @@ useDefault = true
 [[allowlists]]
 description = "A Firebase web app's API key, which identifies the project to the client SDK and is shipped to every browser; Security Rules and App Check are what guard the data."
 targetRules = ["gcp-api-key", "generic-api-key"]
-paths = ['''(^|/)apps/[^/]+/src/(.+/)?(firebase-config|firebase/config|constants/firebase)\.mts$''']
+paths = [
+  '''(^|/)apps/[^/]+/src/(.+/)?(firebase-config|firebase/config|constants/firebase)\.mts$''',
+  # The same config in the older apps under experimental/: an Angular
+  # `environments/environment*.ts`, a `firebase-config.ts`, and a restored diff
+  # of one.
+  '''(^|/)experimental/.+/(environments/environment(\.prod)?\.ts|constants/firebase-config\.ts|firebase/config\.mts\.diff)$''',
+]
 
 [[allowlists]]
 description = "The `key` of a Chrome extension's manifest: the extension's public key, which fixes its id."

@@ -1,10 +1,12 @@
 # `experimental/`
 
 The pre-2026 monorepo plus standalone repositories imported before deletion.
-The inventory is `docs/experimental-inventory.md`. Nothing here is installed,
-built or checked, and a diff touching only this directory skips the check
-workflows, so the rules below have no check behind them, save the one
-`verify-lockfile.yml` holds: no `package.json` or lockfile.
+The inventory is `docs/experimental-inventory.md`. Nothing here is installed
+or built. Three things are checked here, on every pull request: no
+`package.json` or lockfile and no pointer into the private repository
+(`verify-lockfile.yml`), and no secret (`check:prose:gitleaks`, whose Firebase
+web config allowlist in `tools/configs/gitleaks.toml` covers the older apps'
+configs here). The rules below have no other check behind them.
 
 ## Importing
 

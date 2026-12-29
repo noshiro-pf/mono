@@ -115,7 +115,7 @@ harnesses, never a bundle, which `strict-lib:gen:packages` stamps back
 
 The pre-2026 monorepo plus standalone repositories imported before deletion;
 inventory in `docs/experimental-inventory.md`. Nothing here is installed, built
-or checked bar private pointers.
+or checked bar private pointers and secrets.
 
 - Do not add it to the workspace, and do not fix code here in unrelated work.
 - Importing into it and reviving from it follow `experimental/README.md`.
