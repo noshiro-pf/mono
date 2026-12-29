@@ -1,5 +1,15 @@
 # react-utils
 
+## 0.0.39
+
+### Patch Changes
+
+- Updated dependencies [709cf89]
+    - ts-data-forge@15.1.2
+    - better-react-use-state@1.0.4
+    - synstate@9.2.0
+    - ts-std-forge@0.6.1
+
 ## 0.0.38
 
 ### Patch Changes

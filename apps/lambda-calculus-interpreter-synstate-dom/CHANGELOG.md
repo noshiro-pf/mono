@@ -1,5 +1,15 @@
 # lambda-calculus-interpreter-synstate-dom
 
+## 0.0.14
+
+### Patch Changes
+
+- Updated dependencies [709cf89]
+    - ts-data-forge@15.1.2
+    - lambda-calculus-interpreter-core@0.0.22
+    - synstate@9.2.0
+    - synstate-dom@0.13.1
+
 ## 0.0.13
 
 ### Patch Changes

@@ -1,5 +1,12 @@
 # mahjong-scoring-tool
 
+## 0.0.19
+
+### Patch Changes
+
+- Updated dependencies [709cf89]
+    - ts-data-forge@15.1.2
+
 ## 0.0.18
 
 ### Patch Changes

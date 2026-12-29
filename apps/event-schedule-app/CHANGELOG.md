@@ -1,5 +1,21 @@
 # event-schedule-app
 
+## 0.0.47
+
+### Patch Changes
+
+- Updated dependencies [709cf89]
+    - ts-data-forge@15.1.2
+    - event-schedule-app-shared@0.0.29
+    - ts-fortress-types@0.0.30
+    - blueprint-synstate@0.13.0
+    - synstate@9.2.0
+    - synstate-dom@0.13.1
+    - synstate-router@0.5.0
+    - synstate-router-dom@0.4.0
+    - ts-fortress@13.0.2
+    - ts-fsm-forge@1.0.1
+
 ## 0.0.46
 
 ### Patch Changes

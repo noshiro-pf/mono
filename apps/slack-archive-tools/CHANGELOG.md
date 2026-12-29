@@ -1,5 +1,13 @@
 # slack-archive-tools
 
+## 0.0.27
+
+### Patch Changes
+
+- Updated dependencies [709cf89]
+    - ts-data-forge@15.1.2
+    - ts-fortress@13.0.2
+
 ## 0.0.26
 
 ### Patch Changes

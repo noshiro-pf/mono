@@ -1,5 +1,13 @@
 # [2.1.0](https://github.com/noshiro-pf/github-settings-as-code/compare/v2.0.1...v2.1.0) (2026-08-09)
 
+## 4.0.11
+
+### Patch Changes
+
+- 4f942dd: Update dependencies
+- Updated dependencies [709cf89]
+    - ts-data-forge@15.1.2
+
 ## 4.0.10
 
 ### Patch Changes

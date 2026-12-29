@@ -1,5 +1,16 @@
 # profile
 
+## 0.0.41
+
+### Patch Changes
+
+- Updated dependencies [709cf89]
+    - ts-data-forge@15.1.2
+    - mui-look@0.0.7
+    - synstate@9.2.0
+    - synstate-dom@0.13.1
+    - synstate-router@0.5.0
+
 ## 0.0.40
 
 ### Patch Changes

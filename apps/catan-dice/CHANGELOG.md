@@ -1,5 +1,14 @@
 # catan-dice
 
+## 0.0.38
+
+### Patch Changes
+
+- Updated dependencies [709cf89]
+    - ts-data-forge@15.1.2
+    - synstate@9.2.0
+    - synstate-dom@0.13.1
+
 ## 0.0.37
 
 ### Patch Changes

@@ -1,5 +1,13 @@
 # @sumi-lang/oxlint-config
 
+## 0.1.19
+
+### Patch Changes
+
+- Updated dependencies [709cf89]
+    - ts-data-forge@15.1.2
+    - eslint-rule-forge@0.14.0
+
 ## 0.1.18
 
 ### Patch Changes

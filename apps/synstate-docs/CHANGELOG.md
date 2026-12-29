@@ -1,5 +1,17 @@
 # @synstate/docs
 
+## 0.0.45
+
+### Patch Changes
+
+- Updated dependencies [709cf89]
+    - ts-data-forge@15.1.2
+    - synstate@9.2.0
+    - synstate-dom@0.13.1
+    - synstate-preact-hooks@9.2.0
+    - synstate-preact-signals@9.2.0
+    - synstate-react-hooks@9.2.0
+
 ## 0.0.44
 
 ### Patch Changes

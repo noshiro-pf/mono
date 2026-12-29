@@ -1,5 +1,12 @@
 # @sumi-lang/checker
 
+## 0.0.17
+
+### Patch Changes
+
+- Updated dependencies [709cf89]
+    - ts-data-forge@15.1.2
+
 ## 0.0.16
 
 ### Patch Changes

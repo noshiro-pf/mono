@@ -1,5 +1,16 @@
 # lambda-calculus-interpreter-preact
 
+## 0.0.39
+
+### Patch Changes
+
+- Updated dependencies [709cf89]
+    - ts-data-forge@15.1.2
+    - lambda-calculus-interpreter-core@0.0.22
+    - preact-utils@0.0.35
+    - synstate@9.2.0
+    - synstate-preact-hooks@9.2.0
+
 ## 0.0.38
 
 ### Patch Changes

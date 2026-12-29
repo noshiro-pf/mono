@@ -1,5 +1,17 @@
 # synstate-router-react-sample-app
 
+## 0.0.17
+
+### Patch Changes
+
+- Updated dependencies [709cf89]
+    - ts-data-forge@15.1.2
+    - synstate@9.2.0
+    - synstate-react-hooks@9.2.0
+    - synstate-router@0.5.0
+    - synstate-router-react@0.3.0
+    - ts-std-forge@0.6.1
+
 ## 0.0.16
 
 ### Patch Changes

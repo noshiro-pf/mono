@@ -1,5 +1,15 @@
 # preact-utils
 
+## 0.0.35
+
+### Patch Changes
+
+- Updated dependencies [709cf89]
+    - ts-data-forge@15.1.2
+    - better-preact-use-state@1.0.5
+    - synstate@9.2.0
+    - ts-std-forge@0.6.1
+
 ## 0.0.34
 
 ### Patch Changes

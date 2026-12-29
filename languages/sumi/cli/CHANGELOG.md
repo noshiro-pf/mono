@@ -1,5 +1,14 @@
 # @sumi-lang/cli
 
+## 0.1.19
+
+### Patch Changes
+
+- Updated dependencies [709cf89]
+    - ts-data-forge@15.1.2
+    - @sumi-lang/checker@0.0.17
+    - @sumi-lang/oxlint-config@0.1.19
+
 ## 0.1.18
 
 ### Patch Changes

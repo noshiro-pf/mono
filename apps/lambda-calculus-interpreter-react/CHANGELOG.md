@@ -1,5 +1,16 @@
 # lambda-calculus-interpreter-react
 
+## 0.0.42
+
+### Patch Changes
+
+- Updated dependencies [709cf89]
+    - ts-data-forge@15.1.2
+    - lambda-calculus-interpreter-core@0.0.22
+    - react-utils@0.0.39
+    - synstate@9.2.0
+    - synstate-react-hooks@9.2.0
+
 ## 0.0.41
 
 ### Patch Changes

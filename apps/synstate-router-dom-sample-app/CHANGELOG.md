@@ -1,5 +1,17 @@
 # synstate-router-dom-sample-app
 
+## 0.0.18
+
+### Patch Changes
+
+- Updated dependencies [709cf89]
+    - ts-data-forge@15.1.2
+    - synstate@9.2.0
+    - synstate-dom@0.13.1
+    - synstate-router@0.5.0
+    - synstate-router-dom@0.4.0
+    - ts-std-forge@0.6.1
+
 ## 0.0.17
 
 ### Patch Changes
