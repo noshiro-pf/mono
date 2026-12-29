@@ -1,5 +1,16 @@
 # annotation-tool
 
+## 0.0.40
+
+### Patch Changes
+
+- Updated dependencies [709cf89]
+    - ts-data-forge@15.1.2
+    - ts-utils-additional@0.0.19
+    - blueprint-synstate@0.13.0
+    - synstate@9.2.0
+    - synstate-dom@0.13.1
+
 ## 0.0.39
 
 ### Patch Changes

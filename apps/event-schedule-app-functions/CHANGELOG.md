@@ -1,5 +1,15 @@
 # event-schedule-app-functions
 
+## 0.0.21
+
+### Patch Changes
+
+- Updated dependencies [709cf89]
+    - ts-data-forge@15.1.2
+    - event-schedule-app-shared@0.0.29
+    - ts-fortress-types@0.0.30
+    - ts-fortress@13.0.2
+
 ## 0.0.20
 
 ### Patch Changes

@@ -1,5 +1,18 @@
 # pr-manager-v2
 
+## 0.0.8
+
+### Patch Changes
+
+- Updated dependencies [709cf89]
+    - ts-data-forge@15.1.2
+    - split-view-link@0.0.7
+    - pr-report-core-v2@0.0.1
+    - synstate@9.2.0
+    - synstate-dom@0.13.1
+    - ts-fortress@13.0.2
+    - ts-fsm-forge@1.0.1
+
 ## 0.0.7
 
 ### Patch Changes

@@ -1,5 +1,18 @@
 # housing-loan-calculator
 
+## 0.0.45
+
+### Patch Changes
+
+- Updated dependencies [709cf89]
+    - ts-data-forge@15.1.2
+    - ts-utils-additional@0.0.19
+    - blueprint-synstate@0.13.0
+    - synstate@9.2.0
+    - synstate-dom@0.13.1
+    - synstate-router@0.5.0
+    - ts-fortress@13.0.2
+
 ## 0.0.44
 
 ### Patch Changes

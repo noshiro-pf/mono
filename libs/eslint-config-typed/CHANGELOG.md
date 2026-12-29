@@ -1,5 +1,22 @@
 ## [5.8.4](https://github.com/noshiro-pf/eslint-config-typed/compare/v5.8.3...v5.8.4) (2026-08-09)
 
+## 7.16.2
+
+### Patch Changes
+
+- 4f942dd: Update dependencies
+- 709cf89: Ship the license notices of code taken from elsewhere, under `third-party/`:
+  `eslint-config-typed` those of `eslint-plugin-total-functions`,
+  `eslint-plugin-tree-shakable` and `eslint-plugin-strict-dependencies`, which its
+  plugins were forked from; `eslint-plugin-ts-restrictions` ESLint's, whose
+  `no-restricted-syntax` schema its rule copies; and `ts-data-forge` that of
+  `fast-deep-equal`, which `fastDeepEqual` was forked from. Each is the upstream
+  license text, copied verbatim.
+- Updated dependencies [4f942dd]
+- Updated dependencies [709cf89]
+    - eslint-plugin-ts-restrictions@1.0.7
+    - ts-data-forge@15.1.2
+
 ## 7.16.1
 
 ### Patch Changes
