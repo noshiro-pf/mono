@@ -1,6 +1,8 @@
 import { Button } from 'blueprint-synstate';
 import { constant, If, type Bindable, type JSX } from 'synstate-dom';
 import { dict } from '../../../constants/index.mjs';
+import { showToast } from '../../../functions/index.mjs';
+import { toaster } from '../../../store/index.mjs';
 import { ButtonWithConfirm } from './button-with-confirm.js';
 
 const dc = dict.eventSettingsPage.backToAnswerPageButton;
@@ -21,8 +23,6 @@ const dialogConfig = {
   confirmButtonText: dc.name,
 } as const;
 
-const toastConfig = { message: dc.resetResultMessage, intent: 'none' } as const;
-
 /** Back to the answer page; asks first when there are changes to lose. */
 export const BackToAnswerPageButton = ({
   hasNoChanges,
@@ -39,8 +39,16 @@ export const BackToAnswerPageButton = ({
         buttonConfig={buttonConfig}
         dialogConfig={dialogConfig}
         disabled={disabled}
-        toastConfig={toastConfig}
-        onConfirmClick={onConfirmClick}
+        onConfirmClick={() => {
+          onConfirmClick();
+
+          // A note, not a success: `'none'` asks for no `Ok`.
+          showToast({
+            toast: toaster,
+            message: dc.resetResultMessage,
+            intent: 'none',
+          });
+        }}
       />
     }
   />

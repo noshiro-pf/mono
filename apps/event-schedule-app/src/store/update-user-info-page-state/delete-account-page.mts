@@ -8,6 +8,7 @@ import {
   deleteAccountPageInitialState,
   deleteAccountPageStateReducer,
   reauthErrorOf,
+  showSuccessToast,
   showToast,
 } from '../../functions/index.mjs';
 import {
@@ -224,10 +225,10 @@ export const createDeleteAccountPageStore = <
       return;
     }
 
-    showToast({
+    showSuccessToast({
       toast: deps.toast,
       message: dc.deleteAccount.message.success,
-      intent: 'success',
+      after: res2,
     });
   };
 

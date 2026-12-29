@@ -5,6 +5,7 @@ import type { StrictPick } from 'ts-type-forge';
 import { dict, routes } from '../../constants/index.mjs';
 import {
   credentialErrorOf,
+  showSuccessToast,
   showToast,
   signInPageHasError,
   signInPageInitialState,
@@ -113,10 +114,10 @@ export const createSignInPageStore = (deps: SignInPageDeps): SignInPage => {
     // success still says so, and an error is only logged.
     if (!isCurrent()) {
       if (Result.isOk(signInResult)) {
-        showToast({
+        showSuccessToast({
           toast: deps.toast,
           message: dc.message.success.signIn,
-          intent: 'success',
+          after: signInResult,
         });
       } else {
         console.error(signInResult.value);
@@ -170,10 +171,10 @@ export const createSignInPageStore = (deps: SignInPageDeps): SignInPage => {
     } else {
       dispatch({ type: 'done' });
 
-      showToast({
+      showSuccessToast({
         toast: deps.toast,
         message: dc.message.success.signIn,
-        intent: 'success',
+        after: signInResult,
       });
 
       if (pageToBack !== undefined) {

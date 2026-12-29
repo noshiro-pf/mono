@@ -22,7 +22,7 @@ import {
 } from '../components/index.mjs';
 import { dict } from '../constants/index.mjs';
 import { isProduction } from '../env.mjs';
-import { showToast } from '../functions/index.mjs';
+import { showSuccessToast, showToast } from '../functions/index.mjs';
 import { api, toaster } from '../store/index.mjs';
 import * as styles from './error-boundary.module.css';
 import { createUncaughtErrorReporter } from './report-uncaught.mjs';
@@ -114,10 +114,10 @@ const ErrorScreen = ({ error }: Readonly<{ error: unknown }>): JSX.Element => {
             ),
           });
         } else {
-          showToast({
+          showSuccessToast({
             toast: toaster,
-            intent: 'success',
             message: dc.sendReport.success,
+            after: res,
           });
         }
       })

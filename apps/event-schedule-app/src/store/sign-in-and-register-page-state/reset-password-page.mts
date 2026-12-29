@@ -9,6 +9,7 @@ import {
   resetPasswordPageHasError,
   resetPasswordPageInitialState,
   resetPasswordPageStateReducer,
+  showSuccessToast,
   showToast,
 } from '../../functions/index.mjs';
 import { createReducerWithActions } from '../../utils/index.mjs';
@@ -77,10 +78,10 @@ export const createResetPasswordPageStore = (
     // success still says so, and an error is only logged.
     if (!isCurrent()) {
       if (Result.isOk(sendPasswordResetEmailResult)) {
-        showToast({
+        showSuccessToast({
           toast: deps.toast,
           message: dc.message.success.sendPasswordResetEmail,
-          intent: 'success',
+          after: sendPasswordResetEmailResult,
         });
       } else {
         console.error(sendPasswordResetEmailResult.value);
@@ -119,10 +120,10 @@ export const createResetPasswordPageStore = (
 
     dispatch({ type: 'done' });
 
-    showToast({
+    showSuccessToast({
       toast: deps.toast,
       message: dc.message.success.sendPasswordResetEmail,
-      intent: 'success',
+      after: sendPasswordResetEmailResult,
     });
 
     if (pageToBack !== undefined) {

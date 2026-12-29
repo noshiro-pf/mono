@@ -38,6 +38,7 @@ import {
   answerSelectionReducer,
   datetimeRangeFromMapKey,
   datetimeRangeToMapKey,
+  showSuccessToast,
   showToast,
   theNameIsAlreadyUsedFn,
   type AnswerSelectionReducerAction,
@@ -325,10 +326,10 @@ export const createAnswerPageStore = (deps: AnswerPageDeps): AnswerPage => {
 
     clearAnswerBeingEditedFields();
 
-    showToast({
+    showSuccessToast({
       toast: deps.toast,
       message: messages.success,
-      intent: 'success',
+      after: res,
     });
   };
 

@@ -14,6 +14,7 @@ import {
   type ConfirmEmailDialogFormState,
   confirmEmailDialogFormStateReducer,
   confirmEmailDialogHasError,
+  showSuccessToast,
   showToast,
 } from '../functions/index.mjs';
 import { createReducerWithActions } from '../utils/index.mjs';
@@ -138,10 +139,10 @@ export const createConfirmEmailDialogStore = (
 
         deps.editEventSchedule.setEmailVerified(eventId, email);
 
-        showToast({
+        showSuccessToast({
           toast: deps.toast,
           message: dc.success,
-          intent: 'success',
+          after: verifyEmailResult,
         });
 
         break;

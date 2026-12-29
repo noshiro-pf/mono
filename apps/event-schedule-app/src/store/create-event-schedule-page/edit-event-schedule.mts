@@ -12,6 +12,7 @@ import { dict, routes } from '../../constants/index.mjs';
 import {
   collectEventSettingsPageDiff,
   notificationEmailToSave,
+  showSuccessToast,
   showToast,
   type EventSettingsPageDiffResult,
 } from '../../functions/index.mjs';
@@ -262,10 +263,10 @@ export const createEditEventScheduleStore = (
       return;
     }
 
-    showToast({
+    showSuccessToast({
       toast: deps.toast,
       message: dict.eventSettingsPage.editEventResultMessage.success,
-      intent: 'success',
+      after: res,
     });
 
     deps.answers.refetchAnswersAfterWrite();

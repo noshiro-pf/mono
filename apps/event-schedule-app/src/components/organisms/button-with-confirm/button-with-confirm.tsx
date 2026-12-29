@@ -1,8 +1,7 @@
 import { Button, type IconName, type IconName20 } from 'blueprint-synstate';
 import { createState, onCleanup } from 'synstate';
 import { constant, type Bindable, type JSX } from 'synstate-dom';
-import { isPromiseLike, showToast } from '../../../functions/index.mjs';
-import { toaster } from '../../../store/index.mjs';
+import { isPromiseLike } from '../../../functions/index.mjs';
 import { nowrapClass } from '../../styled/index.mjs';
 import { ConfirmDialog } from './confirm-dialog.js';
 
@@ -24,17 +23,19 @@ type Props = Readonly<{
     cancelButtonText: string;
     confirmButtonText: string;
   }>;
-  toastConfig?: Readonly<{ message: string; intent: Intent }>;
 }>;
 
-/** A button that asks in an alert before it does what it says. */
+/**
+ * A button that asks in an alert before it does what it says. It says nothing
+ * of the outcome, which it cannot see: a promise that settles is no write that
+ * went through (#4402). `onConfirmClick` shows its own toast.
+ */
 export const ButtonWithConfirm = ({
   onConfirmClick,
   disabled,
   loading,
   buttonConfig,
   dialogConfig,
-  toastConfig,
 }: Props): JSX.Element => {
   const [isOpen$, setIsOpen] = createState(false);
 
@@ -47,18 +48,6 @@ export const ButtonWithConfirm = ({
   onCleanup(() => {
     mut_alive = false;
   });
-
-  const afterConfirm = (): void => {
-    if (toastConfig !== undefined) {
-      showToast({
-        toast: toaster,
-        message: toastConfig.message,
-        intent: toastConfig.intent,
-      });
-    }
-
-    setIsOpen(false);
-  };
 
   const onConfirm = (): void => {
     // `unknown`, not the declared `Promise<void> | void`: a `() => void` may
@@ -74,7 +63,7 @@ export const ButtonWithConfirm = ({
       Promise.resolve(p)
         .then(() => {
           if (mut_alive) {
-            afterConfirm();
+            setIsOpen(false);
           }
         })
         .catch(console.error)
@@ -84,7 +73,7 @@ export const ButtonWithConfirm = ({
           }
         });
     } else {
-      afterConfirm();
+      setIsOpen(false);
     }
   };
 

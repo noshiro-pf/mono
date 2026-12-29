@@ -31,7 +31,6 @@ export const DeleteAnswerButton = ({
     buttonConfig={buttonConfig}
     dialogConfig={dialogConfig}
     loading={loading}
-    // The store says whether the delete went through, which this cannot see.
     onConfirmClick={onConfirmDeleteAnswer}
   />
 );

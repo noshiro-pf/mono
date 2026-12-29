@@ -10,6 +10,7 @@ import type { StrictPick } from 'ts-type-forge';
 import { dict } from '../../constants/index.mjs';
 import {
   reauthErrorOf,
+  showSuccessToast,
   showToast,
   updateEmailPageHasError,
   updateEmailPageInitialState,
@@ -246,10 +247,10 @@ export const createUpdateEmailPageStore = <
       return;
     }
 
-    showToast({
+    showSuccessToast({
       toast: deps.toast,
       message: dc.updateEmail.message.linkSent,
-      intent: 'success',
+      after: res2,
     });
   };
 

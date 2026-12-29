@@ -8,6 +8,7 @@ import {
   registerPageHasError,
   registerPageInitialState,
   registerPageStateReducer,
+  showSuccessToast,
   showToast,
 } from '../../functions/index.mjs';
 import {
@@ -207,10 +208,10 @@ export const createRegisterPageStore = <User,>(
 
     deps.auth.emitAuthStateChange();
 
-    showToast({
+    showSuccessToast({
       toast: deps.toast,
       message: dc.message.success.register,
-      intent: 'success',
+      after: updateProfileResult,
     });
 
     if (!isCurrent()) {

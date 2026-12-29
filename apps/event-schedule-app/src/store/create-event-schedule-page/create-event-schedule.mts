@@ -16,6 +16,7 @@ import {
 } from 'synstate';
 import {
   Arr,
+  type Ok,
   Optional,
   Result,
   fastDeepEqual,
@@ -91,7 +92,8 @@ export const createCreateEventScheduleStore = (
       ),
   );
 
-  const resetAllState = (): void => {
+  /** Resets the form in memory, which cannot fail: always `Ok`. */
+  const resetAllState = (): Ok<undefined> => {
     commonStateHandlers.resetTitle();
 
     commonStateHandlers.resetNotes();
@@ -105,6 +107,8 @@ export const createCreateEventScheduleStore = (
     commonStateHandlers.resetNotificationSettingsSection();
 
     commonStateHandlers.resetAnswerIcons();
+
+    return Result.ok(undefined);
   };
 
   const restoreFromLocalStorage = (): void => {
@@ -404,6 +408,6 @@ export type CreateEventSchedule = Readonly<{
   hasNoChanges$: InitializedObservable<boolean>;
   onClipboardButtonClick: () => void;
   onCreateEventClick: () => void;
-  resetAllState: () => void;
+  resetAllState: () => Ok<undefined>;
   restoreFromLocalStorage: () => void;
 }>;
