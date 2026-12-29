@@ -1,5 +1,6 @@
 export * from './adt-types.mjs';
 export * from './error/index.mjs';
+export * from './exact/index.mjs';
 export * from './expect-type.mjs';
 export * from './functional/index.mjs';
 export * from './guard/index.mjs';
