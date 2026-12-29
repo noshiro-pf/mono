@@ -23,7 +23,6 @@ catalog:
   '@vitest/browser-playwright': 5.1.2
   '@vitest/coverage-istanbul': 5.1.2
   '@vitest/ui': 5.1.2
-  argparse: 3.0.4
   cspell: 10.7.0
   dedent: 1.7.2
   esbuild: 0.28.2
