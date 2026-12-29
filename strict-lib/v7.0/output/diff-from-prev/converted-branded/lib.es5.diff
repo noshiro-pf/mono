@@ -1,8 +1,8 @@
 diff --git a/v6.0/output/lib-files-branded/lib.es5.d.ts b/v7.0/output/lib-files-branded/lib.es5.d.ts
-index 4e0bd1dd72740b6af9dd8e7f2f5eaafe43da8220..1ab681b030ee618faa4c9ec7032a4afe71c63df8 100644
+index ed2f8c4595c4ce51107ca2be50af3f3f63ff0585..8db0881b555253d2e29e6acd83051b63bfbe5057 100644
 --- a/v6.0/output/lib-files-branded/lib.es5.d.ts
 +++ b/v7.0/output/lib-files-branded/lib.es5.d.ts
-@@ -506,8 +506,8 @@ interface String {
+@@ -508,8 +508,8 @@ interface String {
    charAt(pos: NumberType.StringSizeArg): string;
  
    /**
@@ -13,7 +13,7 @@ index 4e0bd1dd72740b6af9dd8e7f2f5eaafe43da8220..1ab681b030ee618faa4c9ec7032a4afe
     */
    charCodeAt(index: NumberType.StringSizeArg): number;
  
-@@ -682,7 +682,7 @@ interface Number {
+@@ -684,7 +684,7 @@ interface Number {
  
    /**
     * Returns a string representing a number in fixed-point notation.
@@ -22,7 +22,7 @@ index 4e0bd1dd72740b6af9dd8e7f2f5eaafe43da8220..1ab681b030ee618faa4c9ec7032a4afe
     */
    toFixed(
      fractionDigits?: import('ts-type-forge').UintRangeInclusive<0, 100>,
-@@ -690,7 +690,7 @@ interface Number {
+@@ -692,7 +692,7 @@ interface Number {
  
    /**
     * Returns a string containing a number represented in exponential notation.
@@ -31,7 +31,7 @@ index 4e0bd1dd72740b6af9dd8e7f2f5eaafe43da8220..1ab681b030ee618faa4c9ec7032a4afe
     */
    toExponential(
      fractionDigits?: import('ts-type-forge').UintRangeInclusive<0, 100>,
-@@ -698,7 +698,7 @@ interface Number {
+@@ -700,7 +700,7 @@ interface Number {
  
    /**
     * Returns a string containing a number represented either in exponential or fixed-point notation with a specified number of digits.
