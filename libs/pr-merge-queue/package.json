@@ -125,7 +125,7 @@
     "pnpm": ">=9.0.0"
   },
   "volta": {
-    "node": "26.13.1"
+    "node": "26.15.1"
   },
   "publishConfig": {
     "access": "public",
