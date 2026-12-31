@@ -28,8 +28,8 @@
     "watch:types": "node ../../node_modules/typescript-native/bin/tsc --noEmit --watch"
   },
   "dependencies": {
-    "@astrojs/starlight": "^0.43.3",
-    "astro": "^7.5.1"
+    "@astrojs/starlight": "^0.43.4",
+    "astro": "^7.5.3"
   },
   "devDependencies": {
     "eslint-config-typed": "workspace:*",

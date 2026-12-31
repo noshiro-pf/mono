@@ -8,7 +8,7 @@ catalog:
   '@playwright/test': 1.64.1
   '@preact/signals': 2.12.0
   '@preact/signals-core': 1.15.0
-  '@reduxjs/toolkit': 2.16.0
+  '@reduxjs/toolkit': 2.17.0
   '@testing-library/dom': 10.4.2
   '@testing-library/preact': 3.2.6
   '@testing-library/react': 16.3.3
@@ -19,27 +19,27 @@ catalog:
   '@typescript-eslint/eslint-plugin': 8.72.0
   '@typescript-eslint/parser': 8.72.0
   '@typescript-eslint/rule-tester': 8.72.0
-  '@vitejs/plugin-react': 6.3.1
+  '@vitejs/plugin-react': 6.4.0
   '@vitest/browser-playwright': 5.1.2
   '@vitest/coverage-istanbul': 5.1.2
   '@vitest/ui': 5.1.2
-  argparse: 3.0.4
+  argparse: 3.0.5
   cspell: 10.7.0
   dedent: 1.7.2
   esbuild: 0.28.2
   eslint: 10.17.0
-  firebase-tools: 15.40.0
-  immer: 11.2.14
+  firebase-tools: 16.0.1
+  immer: 11.2.26
   jiti: 2.7.0
-  jotai: 3.1.0
+  jotai: 3.1.1
   markdownlint: 0.42.2
-  markdownlint-cli2: 0.24.2
+  markdownlint-cli2: 0.25.0
   mdast-util-from-markdown: 2.1.0
   mobx: 7.1.8
   npm-run-all2: 9.1.0
-  oxfmt: 0.83.0
-  oxlint: 1.98.0
-  oxlint-tsgolint: 7.0.2009
+  oxfmt: 0.84.0
+  oxlint: 1.99.0
+  oxlint-tsgolint: 7.1.2000
   playwright: 1.64.1
   preact: 10.29.8
   preact-render-to-string: 6.8.4
@@ -55,9 +55,9 @@ catalog:
   typedoc-github-theme: 0.4.0
   typescript: 6.0.3
   valtio: 2.3.2
-  vite: 8.4.3
+  vite: 8.4.5
   vitest: 5.1.2
-  zustand: 5.1.0
+  zustand: 5.1.1
 
 packages:
   - libs/*

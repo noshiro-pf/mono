@@ -44,7 +44,7 @@
   },
   "dependencies": {
     "ts-data-forge": "workspace:*",
-    "typescript-native": "npm:typescript@7.0.2"
+    "typescript-native": "npm:typescript@7.1.2"
   },
   "devDependencies": {
     "@types/node": "catalog:",

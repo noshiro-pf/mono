@@ -255,7 +255,7 @@ jobs:
       # taken only from a successful run.
       - name: Upload coverage reports to Codecov
         if: ${{ !cancelled() && matrix.coverage }}
-        uses: codecov/codecov-action@v7.1.1
+        uses: codecov/codecov-action@v7.2.0
 
       # The same reports again, for `coverage-main` to upload when this tree
       # reaches `main` instead of running the coverage a second time. Only the
@@ -379,7 +379,7 @@ jobs:
         run: pnpm run ws:check:test:cov
 
       - name: Upload coverage reports to Codecov
-        uses: codecov/codecov-action@v7.1.1
+        uses: codecov/codecov-action@v7.2.0
 
   # What a pull request's run uploads to Codecov when it reused a verdict:
   # the reports the run of the same tree kept (`coverage-*`, above), most
@@ -452,7 +452,7 @@ jobs:
 
       - name: Upload coverage reports to Codecov
         if: steps.taken.outcome == 'success'
-        uses: codecov/codecov-action@v7.1.1
+        uses: codecov/codecov-action@v7.2.0
 
   # The one required status check for this workflow, reported as
   # `code-check-result / result` — see "The aggregate job" in README.md.

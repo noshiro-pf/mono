@@ -408,7 +408,7 @@ jobs:
       # Install and unpack come before this step ("Jobs that hold a key").
       - name: Authenticate to Google Cloud
         if: steps.current.outputs.only != ''
-        uses: google-github-actions/auth@v3.0.0
+        uses: google-github-actions/auth@v3.1.0
         with:
           workload_identity_provider: ${{ vars.FIREBASE_DEPLOY_WORKLOAD_IDENTITY_PROVIDER }}
           service_account: ${{ vars.EVENT_SCHEDULE_APP_DEPLOY_SERVICE_ACCOUNT }}
