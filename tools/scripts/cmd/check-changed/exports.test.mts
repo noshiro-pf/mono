@@ -65,6 +65,14 @@ describe(exportedNames, () => {
   });
 });
 
+/** The base of `findPatchExportChanges`'s tests, with lib-a at `version`. */
+const atVersion = (version: string): ReturnType<typeof reader> =>
+  reader({
+    'libs/lib-a/package.json': JSON.stringify({ version }),
+    'libs/lib-a/src/entry-point.mts': "export * from './core.mjs';",
+    'libs/lib-a/src/core.mts': 'export const kept = 1;\nexport const gone = 1;',
+  });
+
 describe(findPatchExportChanges, () => {
   const packages = [{ name: 'lib-a', dir: 'libs/lib-a' }] as const;
 
@@ -133,6 +141,30 @@ describe(findPatchExportChanges, () => {
       }),
       [],
     );
+  });
+
+  test('gives no `minor` advice for an export added to a 0.x package, where a `minor` is breaking', async () => {
+    const zero = await findPatchExportChanges({
+      bumps: bump('patch'),
+      packages,
+      readAtBase: atVersion('0.6.2'),
+      readAtHead: head,
+    });
+
+    expect(zero).toHaveLength(1);
+
+    expect(zero[0]).toContain('no longer exports `gone`');
+
+    const one = await findPatchExportChanges({
+      bumps: bump('patch'),
+      packages,
+      readAtBase: atVersion('1.0.0'),
+      readAtHead: head,
+    });
+
+    expect(one).toHaveLength(2);
+
+    expect(one[0]).toContain('gains `added`');
   });
 
   test('says nothing when the exported names stay', async () => {
