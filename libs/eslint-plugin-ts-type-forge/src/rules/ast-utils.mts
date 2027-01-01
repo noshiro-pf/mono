@@ -254,200 +254,318 @@ const declaredName = (node: TSESTree.Node): string | undefined => {
     : undefined;
 };
 
+/** What holds statements that other blocks may add declarations to. */
+type Block = TSESTree.Program | TSESTree.TSModuleDeclaration;
+
+/** The name an `export { … }` writes, as an identifier or a string. */
+const moduleExportName = (
+  node: TSESTree.Identifier | TSESTree.StringLiteral,
+): string => (node.type === AST_NODE_TYPES.Identifier ? node.name : node.value);
+
 /**
- * The declarations directly in the body of a `namespace` (or `declare global`)
- * that declare `name`, exported or not; a nested `namespace` by its first part.
+ * The declarations directly in `block`, exported or not, by the names they
+ * declare (and are exported as); a `namespace` by its first part. Read once per
+ * block.
  */
-const membersNamed = (
-  namespace: TSESTree.TSModuleDeclaration,
+const declarationsIn = (
+  block: Block,
+): ReadonlyMap<string, readonly TSESTree.Node[]> => {
+  const cached = declarationsInCache.get(block);
+
+  if (cached !== undefined) {
+    return cached;
+  }
+
+  const mut_byName = new Map<string, TSESTree.Node[]>();
+
+  const add = (name: string, declaration: TSESTree.Node): void => {
+    const mut_declarations = mut_byName.get(name) ?? [];
+
+    mut_declarations.push(declaration);
+
+    mut_byName.set(name, mut_declarations);
+  };
+
+  const statements =
+    block.type === AST_NODE_TYPES.Program ? block.body : block.body?.body;
+
+  for (const statement of statements ?? []) {
+    const declaration =
+      statement.type === AST_NODE_TYPES.ExportNamedDeclaration ||
+      statement.type === AST_NODE_TYPES.ExportDefaultDeclaration
+        ? statement.declaration
+        : statement;
+
+    if (declaration?.type === AST_NODE_TYPES.VariableDeclaration) {
+      for (const declarator of declaration.declarations) {
+        for (const name of bindingNames(declarator.id)) {
+          add(name, declarator);
+        }
+      }
+    } else if (declaration !== null) {
+      const name = declaredName(declaration);
+
+      if (name !== undefined) {
+        add(name, declaration);
+      }
+    }
+  }
+
+  // `export { Q0 as Q }` declares `Q` for the other blocks, and so does
+  // `export { Q }` of a `Q` from further out.
+  for (const statement of statements ?? []) {
+    if (statement.type === AST_NODE_TYPES.ExportNamedDeclaration) {
+      for (const specifier of statement.specifiers) {
+        const name = moduleExportName(specifier.exported);
+
+        if (
+          name !== moduleExportName(specifier.local) ||
+          !mut_byName.has(name)
+        ) {
+          add(name, specifier);
+        }
+      }
+    }
+  }
+
+  declarationsInCache.set(block, mut_byName);
+
+  return mut_byName;
+};
+
+const declarationsInCache = new WeakMap<
+  Block,
+  ReadonlyMap<string, readonly TSESTree.Node[]>
+>();
+
+const literalText = (node: TSESTree.Node): string | undefined =>
+  node.type === AST_NODE_TYPES.Literal && typeof node.value === 'string'
+    ? node.value
+    : undefined;
+
+/**
+ * The names read off `node` after it, in `N.X.Y` (a type name or a member
+ * chain) and by a string literal in `N['X']` and `(typeof N)['X']`, as far as
+ * they are known: `['X', 'Y']`.
+ */
+const memberNamesAfter = (node: TSESTree.Node): readonly string[] => {
+  const { parent } = node;
+
+  if (parent?.type === AST_NODE_TYPES.TSTypeQuery) {
+    return memberNamesAfter(parent);
+  }
+
+  const name =
+    parent?.type === AST_NODE_TYPES.TSQualifiedName && parent.left === node
+      ? parent.right.name
+      : parent?.type === AST_NODE_TYPES.MemberExpression &&
+          parent.object === node
+        ? !parent.computed && parent.property.type === AST_NODE_TYPES.Identifier
+          ? parent.property.name
+          : literalText(parent.property)
+        : parent?.type === AST_NODE_TYPES.TSIndexedAccessType &&
+            parent.objectType === node &&
+            parent.indexType.type === AST_NODE_TYPES.TSLiteralType
+          ? literalText(parent.indexType.literal)
+          : undefined;
+
+  return parent === undefined || name === undefined
+    ? []
+    : Arr.toUnshifted(name)(memberNamesAfter(parent));
+};
+
+/**
+ * A declaration as far as a dotted name has read it: `partsLeft` is what is
+ * still to be read of its own name, `['B', 'C']` of a `namespace A.B.C` that `A`
+ * has reached and nothing of any other declaration. What an `export { … }` names
+ * is not followed: it stands for its whole block, which refers to it, and has no
+ * `partsLeft`.
+ */
+type Reached = Readonly<{
+  declaration: TSESTree.Node;
+  partsLeft: readonly string[] | undefined;
+}>;
+
+/** `declaration`, reached by the (first part of the) name it declares. */
+const reachedByName = (declaration: TSESTree.Node): Reached => {
+  if (declaration.type === AST_NODE_TYPES.ExportSpecifier) {
+    return {
+      declaration: enclosingDeclarations(declaration)[0] ?? declaration,
+      partsLeft: undefined,
+    };
+  }
+
+  const parts =
+    declaration.type === AST_NODE_TYPES.TSModuleDeclaration &&
+    declaration.id.type !== AST_NODE_TYPES.Literal
+      ? qualifiedParts(declaration.id)
+      : [];
+
+  const partsLeft = Arr.tail(parts);
+
+  return { declaration, partsLeft };
+};
+
+/**
+ * What `name` read off the `reached` declarations leads to, if they are
+ * namespaces: the next part of a dotted one's own name, or the members of the
+ * body that declare it.
+ */
+const membersOf = (
+  reached: readonly Reached[],
   name: string,
-): readonly TSESTree.Node[] =>
-  (namespace.body?.body ?? []).flatMap(
-    (statement): readonly TSESTree.Node[] => {
-      const declaration =
-        statement.type === AST_NODE_TYPES.ExportNamedDeclaration ||
-        statement.type === AST_NODE_TYPES.ExportDefaultDeclaration
-          ? statement.declaration
-          : statement;
-
-      if (declaration === null) {
-        return [];
-      }
-
-      if (declaration.type === AST_NODE_TYPES.VariableDeclaration) {
-        return declaration.declarations.filter((declarator) =>
-          bindingNames(declarator.id).includes(name),
-        );
-      }
-
-      return declaredName(declaration) === name ? [declaration] : [];
-    },
+): readonly Reached[] =>
+  reached.flatMap(({ declaration, partsLeft }) =>
+    partsLeft === undefined
+      ? []
+      : Arr.isNonEmpty(partsLeft)
+        ? partsLeft[0] === name
+          ? [{ declaration, partsLeft: partsLeft.slice(1) }]
+          : []
+        : declaration.type === AST_NODE_TYPES.TSModuleDeclaration
+          ? (declarationsIn(declaration).get(name) ?? []).map(reachedByName)
+          : [],
   );
 
 /**
- * The names read off `identifier` after it, in `N.X.Y` (a type name, or a
- * member chain as far as it is not computed): `['X', 'Y']`.
- */
-const memberNamesAfter = (identifier: TSESTree.Node): readonly string[] => {
-  const { parent } = identifier;
-
-  if (
-    parent?.type === AST_NODE_TYPES.TSQualifiedName &&
-    parent.left === identifier
-  ) {
-    return Arr.toUnshifted(parent.right.name)(memberNamesAfter(parent));
-  }
-
-  return parent?.type === AST_NODE_TYPES.MemberExpression &&
-    parent.object === identifier &&
-    !parent.computed &&
-    parent.property.type === AST_NODE_TYPES.Identifier
-    ? Arr.toUnshifted(parent.property.name)(memberNamesAfter(parent))
-    : [];
-};
-
-/**
- * `declarations` followed into their members along `names`: `N.X` leads to the
- * member `X` of a `namespace N`, rather than to all of `N`, as far as a
- * namespace declares the next name; where none does (`v.x` of a variable), the
- * declarations reached so far.
+ * `reached` followed into their members along `names`: `N.X` leads to the member
+ * `X` of a `namespace N`, rather than to all of `N`, as far as a namespace
+ * declares the next name; where none does (`v.x` of a variable), the
+ * declarations reached so far. One that is no namespace may be what the name is
+ * read off though a namespace merges with it or is beside it in another block,
+ * so it is kept where the name can mean it (`canBe`).
  */
 const followMembers = (
-  declarations: readonly TSESTree.Node[],
+  reached: readonly Reached[],
   names: readonly string[],
+  canBe: (declaration: TSESTree.Node) => boolean,
 ): readonly TSESTree.Node[] => {
-  if (Arr.isEmpty(names)) {
-    return declarations;
-  }
+  const [name, ...rest] = names;
 
-  const reached = lookupMembers(declarations, names);
+  const members = name === undefined ? [] : membersOf(reached, name);
 
-  return Arr.isNonEmpty(reached) ? reached : declarations;
+  return Arr.isNonEmpty(members)
+    ? [
+        ...reached
+          .filter(
+            ({ declaration, partsLeft }) =>
+              partsLeft === undefined ||
+              (declaration.type !== AST_NODE_TYPES.TSModuleDeclaration &&
+                canBe(declaration)),
+          )
+          .map(({ declaration }) => declaration),
+        ...followMembers(members, rest, canBe),
+      ]
+    : reached.map(({ declaration }) => declaration);
 };
 
 /**
- * One step of `names` into `declaration`, if it is a namespace: past its own
- * parts (`namespace A.B { … }` is reached as `A`, so `B` comes first), then
- * into the member of its body the next name names.
+ * Whether `identifier` heads a dotted type name (`N.X`, not `typeof N.x`), which
+ * an interface's `extends` writes as a member chain. Its parts but the last can
+ * only be what {@link isNamespaceLike} holds for.
  */
-const stepInto = (
+const headsTypeName = (identifier: TSESTree.Node): boolean => {
+  const { parent } = identifier;
+
+  return (
+    (parent?.type === AST_NODE_TYPES.TSQualifiedName &&
+      (headsTypeName(parent) ||
+        (parent.parent.type !== AST_NODE_TYPES.TSQualifiedName &&
+          parent.parent.type !== AST_NODE_TYPES.TSTypeQuery))) ||
+    (parent?.type === AST_NODE_TYPES.MemberExpression &&
+      (headsTypeName(parent) ||
+        parent.parent.type === AST_NODE_TYPES.TSInterfaceHeritage))
+  );
+};
+
+/** Whether `declaration` can be the `N` of a type `N.X`, as an import may. */
+const isNamespaceLike = (declaration: TSESTree.Node): boolean =>
+  declaration.type === AST_NODE_TYPES.TSModuleDeclaration ||
+  declaration.type === AST_NODE_TYPES.TSEnumDeclaration ||
+  declaration.type === AST_NODE_TYPES.TSImportEqualsDeclaration ||
+  declaration.type === AST_NODE_TYPES.ImportSpecifier ||
+  declaration.type === AST_NODE_TYPES.ImportDefaultSpecifier ||
+  declaration.type === AST_NODE_TYPES.ImportNamespaceSpecifier;
+
+/**
+ * Whether `declaration` can be what `reference` names, by where it stands: the
+ * head of a dotted type name, a type, or a value. TypeScript passes by a
+ * declaration of the name without that meaning, and the scope manager not
+ * always.
+ */
+const canBeNamedBy = (
+  reference: TSESLint.Scope.Reference,
   declaration: TSESTree.Node,
-  names: readonly string[],
-): readonly Readonly<{
-  declaration: TSESTree.Node;
-  rest: readonly string[];
-}>[] => {
-  if (
-    declaration.type !== AST_NODE_TYPES.TSModuleDeclaration ||
-    declaration.id.type === AST_NODE_TYPES.Literal
-  ) {
-    return [];
-  }
-
-  const ownParts = Arr.tail(qualifiedParts(declaration.id));
-
-  const mismatch = ownParts.findIndex((part, index) => names[index] !== part);
-
-  if (mismatch !== -1) {
-    // `A.B` of `namespace A.B.C`: the declaration as a whole.
-    return mismatch < names.length ? [] : [{ declaration, rest: [] }];
-  }
-
-  const rest = names.slice(ownParts.length);
-
-  const [next] = rest;
-
-  const after = Arr.tail(rest);
-
-  return next === undefined
-    ? [{ declaration, rest }]
-    : membersNamed(declaration, next).map((member) => ({
-        declaration: member,
-        rest: after,
-      }));
-};
+): boolean =>
+  // An export or an import alias carries every meaning of the name.
+  reference.identifier.parent.type === AST_NODE_TYPES.ExportSpecifier ||
+  reference.identifier.parent.type ===
+    AST_NODE_TYPES.TSImportEqualsDeclaration ||
+  (headsTypeName(reference.identifier)
+    ? isNamespaceLike(declaration)
+    : reference.isTypeReference && !reference.isValueReference
+      ? declaration.type !== AST_NODE_TYPES.TSModuleDeclaration &&
+        declaration.type !== AST_NODE_TYPES.VariableDeclarator &&
+        declaration.type !== AST_NODE_TYPES.FunctionDeclaration &&
+        declaration.type !== AST_NODE_TYPES.TSDeclareFunction
+      : !reference.isValueReference ||
+        reference.isTypeReference ||
+        // An interface may be the instance type of the class it merges with.
+        declaration.type !== AST_NODE_TYPES.TSTypeAliasDeclaration);
 
 /**
- * What `names` reach from `declarations` ({@link followMembers}), or nothing
- * where no namespace among them declares the first name.
+ * What a name is looked up in around `node`, from the innermost out: each
+ * `namespace` it sits in, by the names that reach it (`path`) from the file or
+ * from the `declare module` or `declare global` it is written in (`root`), and
+ * that `root` itself. A namespace is every block written under its path, and a
+ * `declare module` or `declare global` every block of its name, since TypeScript
+ * merges them, while the scope manager keeps each block a scope of its own.
  */
-const lookupMembers = (
-  declarations: readonly TSESTree.Node[],
-  names: readonly string[],
-): readonly TSESTree.Node[] =>
-  declarations
-    .flatMap((declaration) => stepInto(declaration, names))
-    .flatMap(({ declaration, rest }) => followMembers([declaration], rest));
-
-/**
- * Every block of the namespace `declaration` is one of, in the same statement
- * list: `namespace A { … }` and `namespace A.B { … }` beside it are both `A`,
- * though the scope manager binds `A` to the first alone.
- */
-const namespaceBlocks = (
-  declaration: TSESTree.Node,
-): readonly TSESTree.Node[] => {
-  if (
-    declaration.type !== AST_NODE_TYPES.TSModuleDeclaration ||
-    declaration.id.type === AST_NODE_TYPES.Literal
-  ) {
-    return [declaration];
-  }
-
-  const holder =
-    declaration.parent.type === AST_NODE_TYPES.ExportNamedDeclaration
-      ? declaration.parent.parent
-      : declaration.parent;
-
-  const statements =
-    holder.type === AST_NODE_TYPES.Program ||
-    holder.type === AST_NODE_TYPES.TSModuleBlock
-      ? holder.body
-      : [];
-
-  const name = declaredName(declaration);
-
-  const blocks = Arr.generate(function* () {
-    for (const statement of statements) {
-      const candidate =
-        statement.type === AST_NODE_TYPES.ExportNamedDeclaration
-          ? statement.declaration
-          : statement;
-
-      if (
-        candidate?.type === AST_NODE_TYPES.TSModuleDeclaration &&
-        declaredName(candidate) === name
-      ) {
-        yield candidate;
-      }
-    }
-  });
-
-  return Arr.isNonEmpty(blocks) ? blocks : [declaration];
-};
-
-/** The namespaces `node` sits in, from the innermost out. */
-const enclosingNamespaces = (
+const enclosingContainers = (
   node: TSESTree.Node,
-): readonly TSESTree.TSModuleDeclaration[] => {
+): readonly Readonly<{
+  /** The block of it `node` sits in. */
+  block: Block;
+  root: Block;
+  path: readonly string[];
+}>[] => {
   if (node.type === AST_NODE_TYPES.Program) {
-    return [];
+    return [{ block: node, root: node, path: [] }];
   }
 
-  const { parent } = node;
+  const outer = enclosingContainers(node.parent);
 
-  return parent.type === AST_NODE_TYPES.TSModuleDeclaration &&
-    parent.id.type !== AST_NODE_TYPES.Literal &&
-    parent.kind !== 'global'
-    ? Arr.toUnshifted(parent)(enclosingNamespaces(parent))
-    : enclosingNamespaces(parent);
+  if (node.type !== AST_NODE_TYPES.TSModuleDeclaration) {
+    return outer;
+  }
+
+  if (node.id.type === AST_NODE_TYPES.Literal || node.kind === 'global') {
+    return Arr.toUnshifted({ block: node, root: node, path: [] })(outer);
+  }
+
+  const around = outer[0];
+
+  // `namespace A.B` is a block of `A` and of `A.B`.
+  return around === undefined
+    ? outer
+    : [
+        ...qualifiedParts(node.id)
+          .map((_, index, parts) => ({
+            block: node,
+            root: around.root,
+            path: [...around.path, ...parts.slice(0, index + 1)],
+          }))
+          .toReversed(),
+        ...outer,
+      ];
 };
 
 /**
  * The declaration a definition of the scope manager stands for: the node it
  * names when that is one the graph keys (`isDeclaration`), else the nearest one
- * around it (an enum member's enum). A parameter, a type parameter and an
- * implicit global lead nowhere: they hold no declaration of their own.
+ * around it (an enum member's enum). A parameter, a type parameter, the key of a
+ * mapped type and an implicit global lead nowhere: they hold no declaration of
+ * their own.
  */
 const declarationOf = (
   definition: TSESLint.Scope.Definition,
@@ -458,7 +576,8 @@ const declarationOf = (
     type === TSESLint.Scope.DefinitionType.Parameter ||
     type === TSESLint.Scope.DefinitionType.ImplicitGlobalVariable ||
     type === TSESLint.Scope.DefinitionType.CatchClause ||
-    node.type === AST_NODE_TYPES.TSTypeParameter
+    node.type === AST_NODE_TYPES.TSTypeParameter ||
+    node.type === AST_NODE_TYPES.TSMappedType
   ) {
     return undefined;
   }
@@ -504,7 +623,8 @@ const childrenOf = (
 
 /**
  * The file's `declare module 'm'` by name, exact ones and `*` patterns (longest
- * prefix first), and its `declare global` blocks. Read once per file.
+ * prefix first), and its `declare global` blocks, the `global` ones in a
+ * `declare module` among them. Read once per file.
  */
 const moduleDeclarations = (program: TSESTree.Program): ModuleDeclarations => {
   const mut_byName = new Map<string, readonly TSESTree.TSModuleDeclaration[]>();
@@ -530,6 +650,15 @@ const moduleDeclarations = (program: TSESTree.Program): ModuleDeclarations => {
         name,
         Arr.toPushed(mut_byName.get(name) ?? [], declaration),
       );
+
+      for (const member of declaration.body?.body ?? []) {
+        if (
+          member.type === AST_NODE_TYPES.TSModuleDeclaration &&
+          member.kind === 'global'
+        ) {
+          mut_globals.push(member);
+        }
+      }
     }
   }
 
@@ -682,6 +811,32 @@ const isTypeofThis = (node: TSESTree.Node): boolean =>
   node.type === AST_NODE_TYPES.TSTypeQuery &&
   thisHead(node.exprName) !== undefined;
 
+/** Whether `node` is `outer` or sits in it. */
+const isWithin = (node: TSESTree.Node, outer: TSESTree.Node): boolean =>
+  node.range[0] >= outer.range[0] && node.range[1] <= outer.range[1];
+
+/** Whether the file is a script: nothing at its top level imports or exports. */
+const isScript = (program: TSESTree.Program): boolean =>
+  program.body.every(
+    (statement) =>
+      statement.type !== AST_NODE_TYPES.ImportDeclaration &&
+      statement.type !== AST_NODE_TYPES.ExportNamedDeclaration &&
+      statement.type !== AST_NODE_TYPES.ExportDefaultDeclaration &&
+      statement.type !== AST_NODE_TYPES.ExportAllDeclaration &&
+      statement.type !== AST_NODE_TYPES.TSExportAssignment &&
+      (statement.type !== AST_NODE_TYPES.TSImportEqualsDeclaration ||
+        statement.moduleReference.type !==
+          AST_NODE_TYPES.TSExternalModuleReference),
+  );
+
+/** The names of the global object, which a script's own globals are read off. */
+const GLOBAL_OBJECTS: ReadonlySet<string> = new Set<string>([
+  'globalThis',
+  'window',
+  'self',
+  'global',
+]);
+
 /**
  * Which declarations each declaration of the file leads to, and what each
  * reference in the file leads to (`targets`, keyed by the node that refers).
@@ -689,12 +844,16 @@ const isTypeofThis = (node: TSESTree.Node): boolean =>
  * A reference is resolved through `sourceCode.scopeManager`, so a name leads to
  * the declaration it binds to and no other of the same spelling: a local `pair`
  * in one function and a namespace member `Pair` are nodes apart from a
- * top-level `Pair`. A name resolved to a `namespace` is followed into the member
- * a qualified name reads (`followMembers`); one the scope manager leaves
- * unresolved is looked up among the file's `declare global` members, as is
- * `globalThis.X`, and is otherwise followed no further (another module, a
- * global of the environment). A reference in a class's `implements` clause is
- * left out: the instance type does not take its members from it.
+ * top-level `Pair`. TypeScript merges the blocks of a `namespace`, a `declare
+ * module` or a `declare global`, which the scope manager keeps apart, so a name
+ * read in one leads to the other blocks' declarations of it too
+ * (`declaredAround`). A name that leads to a `namespace` is followed into the
+ * member a qualified name reads (`followMembers`). One the scope manager leaves
+ * unbound is looked up among the file's `declare global` members and, in a
+ * script, its top level too, as is `globalThis.X`, and is otherwise followed no
+ * further (another module, a global of the environment). A reference in a class's
+ * `implements` clause is left out: the instance type does not take its members
+ * from it.
  *
  * Besides names, `typeof this.x` leads to the class it sits in, and the module
  * forms of `moduleSpecifierOf` lead to the file's `declare module` of that name.
@@ -723,48 +882,108 @@ const declarationReferenceGraph = (
 
   const modules = moduleDeclarations(program);
 
-  const globalMembers = (name: string): readonly TSESTree.Node[] =>
-    modules.globals.flatMap((block) => membersNamed(block, name));
-
-  // A name the scope manager does not resolve: a member of a block of a
-  // namespace around it that it does not bind (`B` in `namespace A { … }`, of
-  // `namespace A.B { … }` beside it), else a `declare global` member.
-  const unresolvedTargets = (
-    identifier: TSESTree.Node,
+  const declaredInBlocks = (
+    blocks: readonly Block[],
     name: string,
-    names: readonly string[],
-  ): readonly TSESTree.Node[] => {
-    for (const namespace of enclosingNamespaces(identifier)) {
-      const found = lookupMembers(
-        namespaceBlocks(namespace),
-        Arr.toUnshifted(name)(names),
+  ): readonly Reached[] =>
+    blocks
+      .flatMap((block) => declarationsIn(block).get(name) ?? [])
+      .map(reachedByName);
+
+  // What a script declares at its top level is global too.
+  const globalBlocks: readonly Block[] = isScript(program)
+    ? Arr.toPushed(modules.globals, program)
+    : modules.globals;
+
+  /** Every block of `root` ({@link enclosingContainers}). */
+  const blocksOf = (root: Block): readonly Block[] =>
+    root.type !== AST_NODE_TYPES.Program &&
+    root.id.type === AST_NODE_TYPES.Literal
+      ? (modules.byName.get(root.id.value) ?? [])
+      : globalBlocks.includes(root)
+        ? globalBlocks
+        : [root];
+
+  /**
+   * The declarations of `name` in every block of each container around `node`,
+   * going no further out than the scope `declaredIn` the scope manager binds
+   * the name in, if it does.
+   */
+  const declaredAround = (
+    node: TSESTree.Node,
+    name: string,
+    declaredIn: TSESTree.Node | undefined,
+  ): readonly Reached[] => {
+    const containers = enclosingContainers(node);
+
+    const end =
+      declaredIn === undefined
+        ? containers.length
+        : containers.findIndex(({ block }) => isWithin(declaredIn, block));
+
+    // The container bound in counts only if it is bound in directly, not in a
+    // function of it.
+    return containers
+      .filter(
+        ({ block }, index) =>
+          index < end || (index === end && block === declaredIn),
+      )
+      .flatMap(({ root, path }) => {
+        const [first, ...rest] = Arr.toPushed(path, name);
+
+        return rest.reduce(membersOf, declaredInBlocks(blocksOf(root), first));
+      });
+  };
+
+  /**
+   * What `reference` refers to, before the names read off it: what the scope
+   * manager binds it to, and every declaration of the name TypeScript may bind
+   * it to instead, or merge with that. Which one it does depends on more than
+   * the name (only an exported declaration is seen from another block), so all
+   * that have the meaning asked for are taken (`canBeNamedBy`).
+   */
+  const declarationsOf = (
+    reference: TSESLint.Scope.Reference,
+  ): readonly Reached[] => {
+    const { identifier, resolved } = reference;
+
+    const { name } = identifier;
+
+    const canBe = (declaration: TSESTree.Node): boolean =>
+      canBeNamedBy(reference, declaration);
+
+    // None for a global of the environment (`Array`), which resolves to a
+    // variable with no definition.
+    const bound = (resolved?.defs ?? [])
+      .map(declarationOf)
+      .filter((declaration) =>
+        // A parameter, a type parameter: bound, and leads nowhere.
+        declaration === undefined
+          ? !headsTypeName(identifier)
+          : canBe(declaration),
       );
 
-      if (Arr.isNonEmpty(found)) {
-        return found;
-      }
-    }
+    // A value passes by a namespace with types alone in it.
+    const isBound = reference.isValueReference
+      ? bound.some(
+          (declaration) =>
+            declaration?.type !== AST_NODE_TYPES.TSModuleDeclaration,
+        )
+      : Arr.isNonEmpty(bound);
 
-    // `A` of `namespace A.B { … }` alone, which binds no `A`.
-    const topLevel = Arr.generate(function* () {
-      for (const statement of program.body) {
-        const candidate =
-          statement.type === AST_NODE_TYPES.ExportNamedDeclaration
-            ? statement.declaration
-            : statement;
-
-        if (
-          candidate?.type === AST_NODE_TYPES.TSModuleDeclaration &&
-          declaredName(candidate) === name
-        ) {
-          yield candidate;
-        }
-      }
-    });
-
-    return followMembers(
-      Arr.isNonEmpty(topLevel) ? topLevel : globalMembers(name),
-      names,
+    return [
+      ...bound
+        .filter((declaration) => declaration !== undefined)
+        .map(reachedByName),
+      ...(resolved !== null && isBound
+        ? declaredAround(identifier, name, resolved.scope.block)
+        : [
+            ...declaredAround(identifier, name, undefined),
+            ...declaredInBlocks(globalBlocks, name),
+          ]),
+    ].filter(
+      ({ declaration, partsLeft }) =>
+        partsLeft === undefined || canBe(declaration),
     );
   };
 
@@ -799,37 +1018,61 @@ const declarationReferenceGraph = (
 
       const names = memberNamesAfter(identifier);
 
-      // A global of the environment (`globalThis`, `Array`) resolves to a
-      // variable with no definition: as good as unresolved.
-      const definitions = reference.resolved?.defs ?? [];
+      const canBe = (declaration: TSESTree.Node): boolean =>
+        canBeNamedBy(reference, declaration);
 
-      const name =
-        identifier.type === AST_NODE_TYPES.Identifier
-          ? identifier.name
-          : undefined;
+      const found = declarationsOf(reference);
 
-      const [first, ...rest] = names;
+      if (
+        !GLOBAL_OBJECTS.has(identifier.name) ||
+        Arr.isNonEmpty(found) ||
+        Arr.isNonEmpty(reference.resolved?.defs ?? [])
+      ) {
+        addReference(identifier, followMembers(found, names, canBe));
+
+        continue;
+      }
+
+      // `globalThis.globalThis.X` is `globalThis.X`.
+      const ownIndex = names.findIndex((name) => !GLOBAL_OBJECTS.has(name));
+
+      const [first, ...rest] = ownIndex === -1 ? [] : names.slice(ownIndex);
+
+      const skipped = Arr.toUnshifted(identifier.name)(
+        names.slice(0, Math.max(ownIndex, 0)),
+      );
 
       addReference(
         identifier,
-        Arr.isNonEmpty(definitions)
-          ? followMembers(
-              definitions.flatMap((definition) => {
-                const declaration = declarationOf(definition);
-
-                return declaration === undefined
-                  ? []
-                  : namespaceBlocks(declaration);
-              }),
-              names,
-            )
-          : name === 'globalThis'
-            ? first === undefined
-              ? []
-              : followMembers(globalMembers(first), rest)
-            : name === undefined
-              ? []
-              : unresolvedTargets(identifier, name, names),
+        first === undefined
+          ? // `typeof globalThis` as a whole: any of them.
+            globalBlocks
+              .flatMap((block) =>
+                Array.from(declarationsIn(block).values()).flat(),
+              )
+              .map((declaration) => reachedByName(declaration).declaration)
+              .filter(canBe)
+          : [
+              ...followMembers(
+                [
+                  ...declaredInBlocks(globalBlocks, first),
+                  // `window` is a `Window` as well.
+                  ...(skipped.includes('window') || skipped.includes('self')
+                    ? declaredInBlocks(globalBlocks, 'Window')
+                    : []),
+                ],
+                rest,
+                canBe,
+              ),
+              // A `window` the file declares itself.
+              ...skipped.flatMap((name, index) =>
+                followMembers(
+                  declaredInBlocks(globalBlocks, name),
+                  names.slice(index),
+                  canBe,
+                ),
+              ),
+            ],
       );
     }
   }

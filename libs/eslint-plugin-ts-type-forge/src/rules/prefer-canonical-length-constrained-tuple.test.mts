@@ -687,6 +687,406 @@ describe('prefer-canonical-length-constrained-tuple', () => {
           `,
         },
         {
+          name: 'ignores a tuple whose alias recurses through another block of the same declared module',
+          code: dedent`
+            declare module 'm' {
+              export type P = readonly [Q, Q];
+            }
+            declare module 'm' {
+              export type Q = P;
+            }
+          `,
+        },
+        {
+          name: 'ignores a tuple whose alias recurses through a dotted namespace in a declared module',
+          code: dedent`
+            declare module 'm' {
+              namespace A.B {
+                export type Q = P;
+              }
+              export type P = readonly [A.B.Q, A.B.Q];
+            }
+          `,
+        },
+        {
+          name: 'ignores a tuple whose alias recurses through another block of a namespace, past an outer name',
+          code: dedent`
+            type A = string;
+            namespace N {
+              export type A = B;
+            }
+            namespace N {
+              export type B = readonly [A, A];
+            }
+          `,
+        },
+        {
+          name: 'ignores a tuple whose alias recurses through another block of a dotted namespace',
+          code: dedent`
+            namespace A.B {
+              export type P = readonly [Q, Q];
+            }
+            namespace A.B {
+              export type Q = P;
+            }
+          `,
+        },
+        {
+          name: 'ignores a tuple whose alias recurses through a namespace in another block of the one around it',
+          code: dedent`
+            namespace A {
+              export namespace B {
+                export type P = readonly [Q, Q];
+              }
+            }
+            namespace A.B {
+              export type Q = P;
+            }
+          `,
+        },
+        {
+          name: 'ignores a tuple whose alias recurses through another declare global block, past an outer name',
+          code: dedent`
+            type Q = string;
+            declare global {
+              type P = readonly [Q, Q];
+            }
+            declare global {
+              type Q = P;
+            }
+            export {};
+          `,
+        },
+        {
+          name: 'conservatively ignores a tuple that the other half of an interface split between namespace blocks names',
+          code: dedent`
+            namespace N {
+              export type P = readonly [I, I];
+              export interface I {
+                a: 1;
+              }
+            }
+            namespace N {
+              export interface I {
+                p: P;
+              }
+            }
+          `,
+        },
+        {
+          name: 'ignores a tuple whose alias recurses through globalThis in a script',
+          code: dedent`
+            type T = readonly [U, U];
+            type U = ReturnType<typeof globalThis.make>;
+            declare function make(): T;
+          `,
+        },
+        {
+          name: 'ignores a tuple whose alias recurses through a namespace in a global block of a declared module',
+          code: dedent`
+            declare module 'm' {
+              global {
+                namespace N {
+                  export type P = readonly [Q, Q];
+                }
+                namespace N {
+                  export type Q = P;
+                }
+              }
+            }
+          `,
+        },
+        {
+          name: 'ignores a tuple whose alias recurses through an outer name, past one another block does not export',
+          code: dedent`
+            namespace A {
+              export namespace B {
+                export type P = readonly [Q, Q];
+              }
+            }
+            namespace A {
+              export namespace B {
+                type Q = string;
+              }
+              export type Q = B.P;
+            }
+          `,
+        },
+        {
+          name: 'ignores a tuple whose alias recurses through a variable that shares its name with a namespace',
+          code: dedent`
+            declare namespace N {
+              const Shape: { make(): T };
+              namespace Shape {
+                type make = string;
+              }
+            }
+            type T = readonly [U, U];
+            type U = ReturnType<typeof N.Shape.make>;
+          `,
+        },
+        {
+          name: 'ignores a tuple whose alias recurses through an indexed globalThis in a script',
+          code: dedent`
+            type T = readonly [U, U];
+            type U = ReturnType<(typeof globalThis)['make']>;
+            declare function make(): T;
+          `,
+        },
+        {
+          name: 'ignores a tuple whose alias recurses through an import, past a namespace another block does not export',
+          code: dedent`
+            import { N } from 'n';
+            declare module 'n' {
+              export namespace N {
+                export type Q = A.P;
+              }
+            }
+            namespace A {
+              export type P = readonly [N.Q, N.Q];
+            }
+            namespace A {
+              namespace N {
+                export type Q = string;
+              }
+            }
+          `,
+        },
+        {
+          name: 'ignores a tuple whose alias recurses through an export list, past a namespace another block does not export',
+          code: dedent`
+            declare namespace N {
+              type Q0 = A.P;
+              export { Q0 as Q };
+            }
+            namespace A {
+              export type P = readonly [N.Q, N.Q];
+            }
+            namespace A {
+              namespace N {
+                export type Q = string;
+              }
+            }
+          `,
+        },
+        {
+          name: 'ignores a tuple whose alias recurses through the export list of another block',
+          code: dedent`
+            type Q = string;
+            declare namespace N {
+              type Q0 = P;
+              export { Q0 as Q };
+            }
+            namespace N {
+              export type P = readonly [Q, Q];
+            }
+          `,
+        },
+        {
+          name: 'ignores a tuple whose alias recurses through a namespace, past a type of the same name',
+          code: dedent`
+            namespace N {
+              export type X = A.P;
+            }
+            namespace A {
+              type N = string;
+              export type P = readonly [N.X, N.X];
+            }
+          `,
+        },
+        {
+          name: 'ignores a tuple whose alias recurses through window in a script',
+          code: dedent`
+            type T = readonly [U, U];
+            type U = ReturnType<typeof window.make>;
+            declare function make(): T;
+          `,
+        },
+        {
+          name: 'ignores a tuple whose alias recurses through globalThis read off globalThis in a script',
+          code: dedent`
+            type T = readonly [U, U];
+            type U = ReturnType<typeof globalThis.globalThis.make>;
+            declare function make(): T;
+          `,
+        },
+        {
+          name: 'ignores a tuple whose alias recurses through a namespace member named as the global object',
+          code: dedent`
+            declare namespace A {
+              export const self: { make(): T };
+            }
+            declare namespace A {
+              type U = ReturnType<typeof self.make>;
+              export type T = readonly [U, U];
+            }
+          `,
+        },
+        {
+          name: "ignores a tuple whose alias recurses through an outer name a namespace exports, past another namespace's",
+          code: dedent`
+            export type Q = A.P;
+            declare namespace N {
+              export { Q };
+            }
+            declare namespace A {
+              export type P = readonly [N.Q, N.Q];
+            }
+            declare namespace A {
+              namespace N {
+                export type Q = string;
+              }
+              export {};
+            }
+          `,
+        },
+        {
+          name: 'ignores a tuple whose alias recurses through a member of Window',
+          code: dedent`
+            declare global {
+              interface Window {
+                cfg: T;
+              }
+            }
+            export type T = readonly [U, U];
+            type U = (typeof window)['cfg'];
+          `,
+        },
+        {
+          name: 'ignores a tuple whose alias recurses through a type, past a namespace of the same name',
+          code: dedent`
+            export type Foo = A.P;
+            export declare namespace A {
+              namespace Foo {
+                const z: 1;
+              }
+              export type P = readonly [Foo, Foo];
+            }
+          `,
+        },
+        {
+          name: 'ignores a tuple whose alias recurses through an interface that extends a namespace member, past a type of the same name',
+          code: dedent`
+            declare namespace N {
+              export interface X {
+                p: A.P;
+              }
+            }
+            declare namespace A {
+              type N = string;
+              interface I extends N.X {}
+              type U = I['p'];
+              export type P = readonly [U, U];
+            }
+          `,
+        },
+        {
+          name: 'ignores a tuple whose alias recurses through an interface merged with a class that another extends',
+          code: dedent`
+            type P = readonly [U, U];
+            type U = D['p'];
+            declare class C {}
+            interface C {
+              p: P;
+            }
+            declare class D extends C {}
+          `,
+        },
+        {
+          name: 'ignores a tuple whose alias recurses through a value, past a namespace of types alone',
+          code: dedent`
+            declare namespace N {
+              const c: { t: A.P };
+            }
+            declare namespace A {
+              namespace N {
+                type X = string;
+              }
+              type U = typeof N.c.t;
+              export type P = readonly [U, U];
+            }
+          `,
+        },
+        {
+          name: 'ignores a tuple whose alias recurses through an import alias of a type that a namespace merges with',
+          code: dedent`
+            export type B = readonly [Q, Q];
+            export declare namespace B {
+              type Z = string;
+            }
+            import Q = B;
+          `,
+        },
+        {
+          name: 'ignores a tuple whose alias recurses through a type-only export list of a namespace',
+          code: dedent`
+            export declare namespace Q {
+              export type X = P;
+            }
+            declare namespace N {
+              export type { Q };
+            }
+            type P = readonly [N.Q.X, N.Q.X];
+          `,
+        },
+        {
+          name: 'ignores a tuple whose alias recurses through an export list of an interface split between blocks',
+          code: dedent`
+            declare namespace N {
+              export interface Q0 {
+                p: P;
+              }
+            }
+            declare namespace N {
+              export interface Q0 {
+                q: 1;
+              }
+              export { Q0 as Q };
+            }
+            type U = N.Q['p'];
+            export type P = readonly [U, U];
+          `,
+        },
+        {
+          name: 'ignores a tuple whose alias recurses through an export list, past a member of the exporting namespace',
+          code: dedent`
+            export declare namespace Q {
+              export type X = P;
+            }
+            declare namespace N {
+              export { Q };
+              type X = string;
+            }
+            type P = readonly [N.Q.X, N.Q.X];
+          `,
+        },
+        {
+          name: 'ignores a tuple whose alias recurses through a global object the file declares itself',
+          code: dedent`
+            declare global {
+              var global: { make(): T };
+            }
+            export type T = readonly [U, U];
+            type U = ReturnType<typeof globalThis.global.make>;
+          `,
+        },
+        {
+          name: 'ignores a tuple whose alias recurses through an export list that a namespace merges with',
+          code: dedent`
+            export declare namespace N {
+              export type T = readonly [Q, Q];
+            }
+            export declare namespace N {
+              export { T as Q };
+            }
+            export declare namespace N {
+              export namespace Q {
+                const z: T;
+              }
+            }
+          `,
+        },
+        {
           name: 'ignores a tuple whose alias recurses through a type parameter default',
           code: dedent`
             type Pair = readonly [Foo, Foo];
@@ -941,6 +1341,186 @@ describe('prefer-canonical-length-constrained-tuple', () => {
             import { type FixedLengthTuple } from 'ts-type-forge';
             type Pair = FixedLengthTuple<2, Foo>;
             type Foo = { [Pair in 'a']: 1 };
+          `,
+          errors: [{ messageId: 'useCanonicalTuple' }],
+        },
+        {
+          name: 'still rewrites a tuple in the namespace merged with a class that reads it',
+          code: dedent`
+            declare class C {
+              m(): C.X;
+            }
+            declare namespace C {
+              export type X = readonly [C.Y, C.Y];
+              type Y = string;
+            }
+          `,
+          output: dedent`
+            import { type FixedLengthTuple } from 'ts-type-forge';
+            declare class C {
+              m(): C.X;
+            }
+            declare namespace C {
+              export type X = FixedLengthTuple<2, C.Y>;
+              type Y = string;
+            }
+          `,
+          errors: [{ messageId: 'useCanonicalTuple' }],
+        },
+        {
+          name: 'still rewrites a tuple of a type read off globalThis by another name in a script',
+          code: dedent`
+            type Timer = ReturnType<(typeof globalThis)['setTimeout']>;
+            type Pair = readonly [Timer, Timer];
+          `,
+          output: dedent`
+            import { type FixedLengthTuple } from 'ts-type-forge';
+            type Timer = ReturnType<(typeof globalThis)['setTimeout']>;
+            type Pair = FixedLengthTuple<2, Timer>;
+          `,
+          errors: [{ messageId: 'useCanonicalTuple' }],
+        },
+        {
+          name: 'still rewrites a tuple of a built-in type that a value shares its name with',
+          code: dedent`
+            export const Date = (x: P): void => {};
+            type P = readonly [Date, Date];
+          `,
+          output: dedent`
+            import { type FixedLengthTuple } from 'ts-type-forge';
+            export const Date = (x: P): void => {};
+            type P = FixedLengthTuple<2, Date>;
+          `,
+          errors: [{ messageId: 'useCanonicalTuple' }],
+        },
+        {
+          name: 'still rewrites a tuple of a type in the namespace of the same name',
+          code: dedent`
+            export type Brand = string;
+            export namespace Brand {
+              export type P = readonly [Brand, Brand];
+            }
+          `,
+          output: dedent`
+            import { type FixedLengthTuple } from 'ts-type-forge';
+            export type Brand = string;
+            export namespace Brand {
+              export type P = FixedLengthTuple<2, Brand>;
+            }
+          `,
+          errors: [{ messageId: 'useCanonicalTuple' }],
+        },
+        {
+          name: 'still rewrites a tuple of a name bound in a dotted namespace, past an outer part of it',
+          code: dedent`
+            export namespace A.B {
+              export type Q = string;
+              export type P = readonly [Q, Q];
+            }
+            export namespace A {
+              export type Q = B.P;
+            }
+          `,
+          output: dedent`
+            import { type FixedLengthTuple } from 'ts-type-forge';
+            export namespace A.B {
+              export type Q = string;
+              export type P = FixedLengthTuple<2, Q>;
+            }
+            export namespace A {
+              export type Q = B.P;
+            }
+          `,
+          errors: [{ messageId: 'useCanonicalTuple' }],
+        },
+        {
+          name: 'still rewrites a tuple of a name read off globalThis beside a Window',
+          code: dedent`
+            declare global {
+              interface Window {
+                timers: P;
+              }
+            }
+            type T = ReturnType<typeof globalThis.setTimeout>;
+            export type P = readonly [T, T];
+          `,
+          output: dedent`
+            import { type FixedLengthTuple } from 'ts-type-forge';
+            declare global {
+              interface Window {
+                timers: P;
+              }
+            }
+            type T = ReturnType<typeof globalThis.setTimeout>;
+            export type P = FixedLengthTuple<2, T>;
+          `,
+          errors: [{ messageId: 'useCanonicalTuple' }],
+        },
+        {
+          name: 'still rewrites a tuple of globalThis as a whole in a script',
+          code: dedent`
+            type P = readonly [typeof globalThis, typeof globalThis];
+          `,
+          output: dedent`
+            import { type FixedLengthTuple } from 'ts-type-forge';
+            type P = FixedLengthTuple<2, typeof globalThis>;
+          `,
+          errors: [{ messageId: 'useCanonicalTuple' }],
+        },
+        {
+          name: "still rewrites a tuple of a mapped type's key",
+          code: dedent`
+            type T = { [K in 'a' | 'b']: readonly [K, K] };
+          `,
+          output: dedent`
+            import { type FixedLengthTuple } from 'ts-type-forge';
+            type T = { [K in 'a' | 'b']: FixedLengthTuple<2, K> };
+          `,
+          errors: [{ messageId: 'useCanonicalTuple' }],
+        },
+        {
+          name: 'still rewrites a tuple whose element shares its name with a member of another declared module',
+          code: dedent`
+            type Q = string;
+            declare module 'm' {
+              export type P = readonly [Q, Q];
+            }
+            declare module 'n' {
+              export type Q = import('m').P;
+            }
+          `,
+          output: dedent`
+            import { type FixedLengthTuple } from 'ts-type-forge';
+            type Q = string;
+            declare module 'm' {
+              export type P = FixedLengthTuple<2, Q>;
+            }
+            declare module 'n' {
+              export type Q = import('m').P;
+            }
+          `,
+          errors: [{ messageId: 'useCanonicalTuple' }],
+        },
+        {
+          name: 'still rewrites a tuple of a name read off globalThis that a module declares for itself',
+          code: dedent`
+            declare global {
+              function make(): string;
+            }
+            type T = readonly [U, U];
+            type U = ReturnType<typeof globalThis.make>;
+            declare function make(): T;
+            export {};
+          `,
+          output: dedent`
+            import { type FixedLengthTuple } from 'ts-type-forge';
+            declare global {
+              function make(): string;
+            }
+            type T = FixedLengthTuple<2, U>;
+            type U = ReturnType<typeof globalThis.make>;
+            declare function make(): T;
+            export {};
           `,
           errors: [{ messageId: 'useCanonicalTuple' }],
         },
