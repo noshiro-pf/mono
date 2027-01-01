@@ -6,8 +6,9 @@ import dedent from 'dedent';
 import * as prettierPluginEstree from 'prettier/plugins/estree';
 import * as prettierPluginTypeScript from 'prettier/plugins/typescript';
 import * as prettier from 'prettier/standalone';
-import { expectType } from 'ts-data-forge';
+import { Arr, expectType } from 'ts-data-forge';
 import type { DeepReadonly } from 'ts-type-forge';
+import * as ts from 'typescript';
 import {
   convertToReadonlyTransformer,
   type ReadonlyTransformerOptions,
@@ -1208,6 +1209,44 @@ describe(convertToReadonlyTransformer, () => {
         `,
         expected: dedent`
           type Foo = readonly (readonly number[])[]
+        `,
+      },
+      {
+        name: 'Keyof type operator under DeepReadonly',
+        source: dedent`
+          type Foo = DeepReadonly<{ key: keyof A; keys: (keyof A)[] }>;
+        `,
+        expected: dedent`
+          type Foo = DeepReadonly<{ key: keyof A; keys: (keyof A)[] }>;
+        `,
+      },
+      {
+        name: 'The operand of a keyof under DeepReadonly is converted by itself',
+        source: dedent`
+          type Foo = DeepReadonly<{ key: keyof { a: number[] } }>;
+        `,
+        expected: dedent`
+          type Foo = DeepReadonly<{ key: keyof Readonly<{ a: readonly number[] }> }>;
+        `,
+      },
+      {
+        name: 'Keyof type operator inside the object of an indexed access',
+        source: dedent`
+          type Foo = Pick<A, keyof B>['x'];
+          type Bar = (keyof A)[number];
+        `,
+        expected: dedent`
+          type Foo = Pick<A, keyof B>['x'];
+          type Bar = (keyof A)[number];
+        `,
+      },
+      {
+        name: 'unique symbol under DeepReadonly',
+        source: dedent`
+          type Foo = DeepReadonly<{ readonly tag: unique symbol }>;
+        `,
+        expected: dedent`
+          type Foo = DeepReadonly<{ readonly tag: unique symbol }>;
         `,
       },
     ])('$name', testFn);
@@ -6145,6 +6184,7 @@ describe('convertToReadonlyTransformer, unformatted', () => {
         | string
         | number;
     `,
+    'type T<X> = X extends string | readonly A[] | number | infer U extends string ? U : never;',
   ] as const)(
     'leaves a union or intersection it does not change as written: %s',
     (source) => {
@@ -6196,6 +6236,242 @@ describe('convertToReadonlyTransformer, unformatted', () => {
     },
   );
 });
+
+describe('convertToReadonlyTransformer, a type spliced into the one around it', () => {
+  // Raw, since a formatter takes off the redundant parentheses and cannot read
+  // a broken output at all.
+  const raw = (source: string): string =>
+    transformSourceCode(source, false, [convertToReadonlyTransformer()]);
+
+  test.each([
+    {
+      name: 'a union with a leading `|` after another member',
+      source: dedent`
+        type T = string[] | Readonly<
+          | { a: 1 }
+          | undefined
+        >;
+      `,
+      expected: dedent`
+        type T = readonly string[] | Readonly<{ a: 1 }>
+          | undefined;
+      `,
+    },
+    {
+      name: 'a union with a leading `|` merged into a `DeepReadonly`',
+      source: dedent`
+        type T = DeepReadonly<C> | DeepReadonly<
+          | A
+          | B
+        >;
+      `,
+      expected: dedent`
+        type T = DeepReadonly<C | A
+          | B>;
+      `,
+    },
+    {
+      name: 'a comment in front of the leading `|` stays',
+      source: 'type T = DeepReadonly<C> | DeepReadonly</* a */ | A | B>;',
+      expected: 'type T = DeepReadonly<C | /* a */  A | B>;',
+    },
+    {
+      name: 'a union under a nested `DeepReadonly` in an array',
+      source: 'type T = DeepReadonly<{ items: DeepReadonly<A | B>[] }>;',
+      expected: 'type T = DeepReadonly<{ items: (A | B)[] }>;',
+    },
+    {
+      name: 'a union under a nested `DeepReadonly` in an intersection',
+      source: 'type T = DeepReadonly<C & DeepReadonly<A | B>>;',
+      expected: 'type T = DeepReadonly<C & (A | B)>;',
+    },
+    {
+      name: 'a union under a nested `DeepReadonly` in a union',
+      source: 'type T = DeepReadonly<DeepReadonly<A | B> | C[]>;',
+      expected: 'type T = DeepReadonly<A | B | C[]>;',
+    },
+    {
+      name: 'a union under a nested `DeepReadonly` in a property',
+      source: 'type T = DeepReadonly<{ a: DeepReadonly<A | B> }>;',
+      expected: 'type T = DeepReadonly<{ a: A | B }>;',
+    },
+    {
+      name: 'a function type under a nested `DeepReadonly` in an array',
+      source: 'type T = DeepReadonly<DeepReadonly<() => void>[]>;',
+      expected: 'type T = DeepReadonly<(() => void)[]>;',
+    },
+    {
+      name: 'a function type under a nested `Readonly` in an array',
+      source: 'type T = DeepReadonly<Readonly<() => void>[]>;',
+      expected: 'type T = DeepReadonly<(() => void)[]>;',
+    },
+    {
+      name: 'a union under a nested `DeepReadonly` in an indexed access',
+      source: "type T = DeepReadonly<DeepReadonly<A | B>['x']>;",
+      expected: "type T = DeepReadonly<(A | B)['x']>;",
+    },
+    {
+      name: 'a readonly array under a redundant `Readonly` in an optional element',
+      source: 'type T = readonly [Readonly<readonly A[]>?];',
+      expected: 'type T = readonly [(readonly A[])?];',
+    },
+    {
+      name: 'an `infer` under a nested `Readonly` in an array',
+      source:
+        'type T<X> = X extends DeepReadonly<Readonly<infer U>[]> ? U : never;',
+      expected: 'type T<X> = X extends DeepReadonly<(infer U)[]> ? U : never;',
+    },
+    {
+      name: 'a constrained `infer` under a nested `DeepReadonly` in a union',
+      source:
+        'type T<X> = X extends DeepReadonly<DeepReadonly<infer U extends string> | B> ? U : never;',
+      expected:
+        'type T<X> = X extends DeepReadonly<(infer U extends string) | B> ? U : never;',
+    },
+    {
+      name: 'a bare constrained `infer` the other members are moved behind',
+      source:
+        'type T<X> = X extends A | string[] | infer U extends string ? 1 : 2;',
+      expected:
+        'type T<X> = X extends A | (infer U extends string) | readonly string[] ? 1 : 2;',
+    },
+    {
+      name: 'a readonly array under a redundant `Readonly` in an array',
+      source: 'type T = Readonly<readonly A[]>[];',
+      expected: 'type T = (readonly (readonly A[])[]);',
+    },
+  ] as const)('$name', ({ source, expected }) => {
+    assert.strictEqual(raw(source), expected);
+  });
+
+  // Every kind of type a wrapper may hold, under each wrapper taken off, in
+  // each position that binds tighter than the kind or leaves it alone.
+  const inners = [
+    'A',
+    'A | B',
+    '| A | B',
+    'A & B',
+    '() => A',
+    'new () => A',
+    'A extends B ? C : D',
+    'keyof A',
+    'readonly A[]',
+    'infer U',
+    'infer U extends B',
+    'keyof infer U extends B',
+    'A | infer U extends B',
+    'A & infer U extends B',
+  ] as const;
+
+  const wrappers = ['Readonly', 'DeepReadonly'] as const;
+
+  const positions = [
+    (t: string) => `{ p: ${t} }`,
+    (t: string) => `${t}[]`,
+    (t: string) => `readonly ${t}[]`,
+    (t: string) => `readonly [${t}, ${t}?, ...${t}[]]`,
+    (t: string) => `C | ${t}`,
+    (t: string) => `${t} | C`,
+    (t: string) => `C & ${t}`,
+    (t: string) => `keyof ${t}`,
+    (t: string) => `${t}['x']`,
+    (t: string) => `C[${t}]`,
+    (t: string) => `(${t} extends C ? ${t} : ${t})`,
+  ] as const;
+
+  const outers = [
+    (t: string) => t,
+    (t: string) => `Readonly<${t}>`,
+    (t: string) => `DeepReadonly<${t}>`,
+  ] as const;
+
+  test.each(
+    inners.flatMap((inner) =>
+      wrappers.flatMap((wrapper) =>
+        outers.flatMap((outer) =>
+          positions.map(
+            (position) =>
+              // `infer` is allowed in an `extends` clause alone.
+              `type T<X> = X extends ${outer(position(`${wrapper}<${inner}>`))} ? 1 : 2;` as const,
+          ),
+        ),
+      ),
+    ),
+  )('writes a type of the same structure: %s', (source) => {
+    const output = raw(source);
+
+    assert.deepStrictEqual(syntaxErrors(output), []);
+
+    assert.strictEqual(structureOf(output), structureOf(source));
+  });
+});
+
+/** The messages of the syntax errors in `source`. */
+const syntaxErrors = (source: string): readonly string[] =>
+  (
+    ts.transpileModule(source, { reportDiagnostics: true }).diagnostics ?? []
+  ).map(({ messageText }) =>
+    ts.flattenDiagnosticMessageText(messageText, '\n'),
+  );
+
+const childrenOf = (node: ts.Node): readonly ts.Node[] => {
+  const mut_children: ts.Node[] = [];
+
+  ts.forEachChild(node, (child) => {
+    mut_children.push(child);
+  });
+
+  return mut_children;
+};
+
+/** `T` of `(T)`, `readonly T`, `Readonly<T>` and `DeepReadonly<T>`. */
+const unwrappedType = (node: ts.Node): ts.Node | undefined =>
+  ts.isParenthesizedTypeNode(node) ||
+  (ts.isTypeOperatorNode(node) &&
+    node.operator === ts.SyntaxKind.ReadonlyKeyword)
+    ? node.type
+    : ts.isTypeReferenceNode(node) &&
+        ['Readonly', 'DeepReadonly'].includes(node.typeName.getText())
+      ? node.typeArguments?.[0]
+      : undefined;
+
+/** The members of a union or intersection, those of a nested one included. */
+const membersOf = (node: ts.Node, kind: ts.SyntaxKind): readonly ts.Node[] => {
+  const unwrapped = unwrappedType(node);
+
+  return unwrapped !== undefined
+    ? membersOf(unwrapped, kind)
+    : node.kind === kind
+      ? childrenOf(node).flatMap((child) => membersOf(child, kind))
+      : [node];
+};
+
+const nodeStructure = (node: ts.Node): string => {
+  const unwrapped = unwrappedType(node);
+
+  if (unwrapped !== undefined) {
+    return nodeStructure(unwrapped);
+  }
+
+  const children =
+    ts.isUnionTypeNode(node) || ts.isIntersectionTypeNode(node)
+      ? membersOf(node, node.kind).map(nodeStructure).toSorted()
+      : childrenOf(node).map(nodeStructure);
+
+  return `${ts.SyntaxKind[node.kind]}${
+    ts.isTypeOperatorNode(node) ? `:${ts.SyntaxKind[node.operator]}` : ''
+  }(${Arr.isEmpty(children) ? node.getText() : children.join(', ')})`;
+};
+
+/**
+ * The structure of the types in `source` without what the transformer may
+ * change: parentheses, `readonly`, `Readonly`, `DeepReadonly`, and the order and
+ * nesting of a union's or intersection's members.
+ */
+const structureOf = (source: string): string =>
+  nodeStructure(
+    ts.createSourceFile('a.ts', source, ts.ScriptTarget.Latest, true),
+  );
 
 describe('convertToReadonlyTransformer, a property typed `unique symbol`', () => {
   // TypeScript requires such a property to be `readonly` itself (TS1330), which
