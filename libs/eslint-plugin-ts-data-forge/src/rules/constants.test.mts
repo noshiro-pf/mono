@@ -17,7 +17,7 @@ test('every rule test also runs importing the shared exports from the other pack
   );
 });
 
-test('every namespace subpath is a module ts-data-forge exports, holding the export', async () => {
+test('the namespace subpaths are the modules ts-data-forge exports, each holding its export', async () => {
   // Read from the installed package, by file: this package's tests map
   // \`ts-data-forge\` to its source entry, which has no subpaths.
   const installed = path.join(
@@ -35,6 +35,17 @@ test('every namespace subpath is a module ts-data-forge exports, holding the exp
     isRecord(manifest.exports)
       ? manifest.exports
       : ({} as const);
+
+  // A subpath missing here would be unknown to every rule, and to
+  // `no-mixed-subpath-import` first. One that is no namespace of the root's
+  // belongs in an exception of this line.
+  assert.deepStrictEqual(
+    Object.keys(exportsMap)
+      .filter((key) => key !== '.')
+      .map((key) => `ts-data-forge${key.slice(1)}`)
+      .toSorted(),
+    NAMESPACE_SUBPATHS.map(({ moduleName }) => moduleName).toSorted(),
+  );
 
   const root: unknown = await import('ts-data-forge');
 

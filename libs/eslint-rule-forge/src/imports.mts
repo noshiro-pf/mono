@@ -25,6 +25,15 @@ export const getImportDeclarations = (
   );
 
 /**
+ * Whether the file imports a value from `moduleName`: not by `import type`, by
+ * `type` specifiers alone, or with no specifier at all.
+ */
+export const importsValueFrom = (
+  program: TSESTree.Program,
+  moduleName: string,
+): boolean => getImportDeclarations(program, moduleName).some(bindsValue);
+
+/**
  * The exported names `declarations` import by name, whatever they are bound to
  * locally: `import { a, b as c }` gives `a` and `b`.
  */
@@ -214,18 +223,12 @@ export const buildNamedImportFix = (
     return [fixer.insertTextBefore(program, `${declaration}\n`)] as const;
   }
 
-  // After the comments that start on the directive's last line as well: one
-  // such as `// eslint-disable-line` is about that line.
-  const anchor =
-    (program.comments ?? [])
-      .filter(
-        (comment) =>
-          comment.range[0] >= lastDirective.range[1] &&
-          comment.loc.start.line === lastDirective.loc.end.line,
-      )
-      .at(-1) ?? lastDirective;
-
-  return [fixer.insertTextAfter(anchor, `\n${declaration}`)] as const;
+  return [
+    fixer.insertTextAfter(
+      lineEndOf(program, lastDirective),
+      `\n${declaration}`,
+    ),
+  ] as const;
 };
 
 /**
@@ -269,7 +272,7 @@ export const buildNamedImportFix = (
  * namespace of a module of their own ({@link NamespaceSubpath}): such an export
  * is written by the local name of a namespace import of that module, and one
  * still to add is added as one (`import * as Arr from 'ts-data-forge/array'`)
- * when the file imports from any subpath of `moduleName` already.
+ * when the file imports a value from any subpath of `moduleName` already.
  */
 export const bindValueImports = (
   sourceCode: TSESLint.SourceCode,
@@ -285,6 +288,7 @@ export const bindValueImports = (
     undefined,
     equivalentModules,
     namespaceSubpaths,
+    true,
   );
 
 /**
@@ -305,7 +309,10 @@ export const bindValueImports = (
  * - A namespace import of one of `equivalentModules` serves as well, after
  *   `moduleName`'s own, when that module exports every one of `exportNames`.
  * - An export of `namespaceSubpaths` is written by the local name of the
- *   namespace import of its own module, as {@link bindValueImports} writes it.
+ *   namespace import of its own module, as {@link bindValueImports} writes it. In
+ *   a file that imports a value from any subpath of `moduleName` it is added from
+ *   its own rather than written `ns.x`, unless its name is taken or an import
+ *   from `moduleName` brings it in as a type.
  *
  * Each choice is worked out once, however many nodes ask.
  */
@@ -334,7 +341,9 @@ export const bindValueImportsAt = (
 
     return namespaceName === undefined
       ? []
-      : [
+      : // First with the subpath's namespace, or what a file that imports a subpath
+        // adds from one, then, where that name is taken, through the module's.
+        ([true, false] as const).map((mayTakeSubpath) =>
           bindNames(
             sourceCode,
             moduleName,
@@ -342,8 +351,9 @@ export const bindValueImportsAt = (
             namespaceName,
             equivalentModules,
             namespaceSubpaths,
+            mayTakeSubpath,
           ),
-        ];
+        );
   });
 
   const byName = bindNames(
@@ -353,6 +363,7 @@ export const bindValueImportsAt = (
     undefined,
     equivalentModules,
     namespaceSubpaths,
+    true,
   );
 
   const importedFrom = [
@@ -575,6 +586,15 @@ const isTypeOnlyDeclaration = (
   declaration: TSESTree.ImportDeclaration,
 ): boolean => declaration.importKind === 'type';
 
+/** Whether `declaration` binds a name that is not a type. */
+const bindsValue = (declaration: TSESTree.ImportDeclaration): boolean =>
+  !isTypeOnlyDeclaration(declaration) &&
+  declaration.specifiers.some(
+    (specifier) =>
+      specifier.type !== AST_NODE_TYPES.ImportSpecifier ||
+      specifier.importKind !== 'type',
+  );
+
 /** The declaration is not `import type`. */
 const isNotTypeOnly = ({ declaration }: NamedSpecifier): boolean =>
   !isTypeOnlyDeclaration(declaration);
@@ -753,6 +773,31 @@ const namespaceImportOf = (
     )?.local.name;
 
 /**
+ * What a statement to go on the line after `node` is inserted after: the last
+ * comment that follows `node` on its line before any code does, or `node`. A
+ * comment such as `// eslint-disable-line` is about that line.
+ */
+const lineEndOf = (
+  program: TSESTree.Program,
+  node: TSESTree.Node,
+): TSESTree.Comment | TSESTree.Node => {
+  const nextToken = (program.tokens ?? []).find(
+    (token) => token.range[0] >= node.range[1],
+  );
+
+  return (
+    (program.comments ?? [])
+      .filter(
+        (comment) =>
+          comment.range[0] >= node.range[1] &&
+          comment.loc.start.line === node.loc.end.line &&
+          (nextToken === undefined || comment.range[0] < nextToken.range[0]),
+      )
+      .at(-1) ?? node
+  );
+};
+
+/**
  * The edit that adds `import * as X from '<subpath>'` for each of `subpaths`,
  * after the file's last import: the file has one, the subpath import that chose
  * this form, and a new declaration there cannot meet one
@@ -760,6 +805,7 @@ const namespaceImportOf = (
  */
 const addNamespaceImports = (
   fixer: TSESLint.RuleFixer,
+  program: TSESTree.Program,
   allImports: readonly TSESTree.ImportDeclaration[],
   subpaths: readonly NamespaceSubpath[],
 ): readonly TSESLint.RuleFix[] => {
@@ -769,7 +815,7 @@ const addNamespaceImports = (
     ? []
     : [
         fixer.insertTextAfter(
-          last,
+          lineEndOf(program, last),
           subpaths
             .map(
               ({ exportName, moduleName }) =>
@@ -784,7 +830,8 @@ const addNamespaceImports = (
  * {@link bindValueImports}, writing an export no value import binds through the
  * namespace import `namespaceName` when there is one. `boundNames` are the
  * names the written text starts with, which something at the node must not
- * shadow.
+ * shadow. `mayTakeSubpath` lets an export be taken from its subpath though
+ * `namespaceName` is there.
  */
 const bindNames = (
   sourceCode: TSESLint.SourceCode,
@@ -793,6 +840,7 @@ const bindNames = (
   namespaceName: string | undefined,
   equivalentModules: readonly EquivalentModule[],
   namespaceSubpaths: readonly NamespaceSubpath[],
+  mayTakeSubpath: boolean,
 ): BoundNames | undefined => {
   const program = sourceCode.ast;
 
@@ -817,6 +865,27 @@ const bindNames = (
     ),
   ] as const;
 
+  // A file that imports a value from a subpath of the module already (`import *
+  // as Num from 'ts-data-forge/number'`) takes what a fix adds the same way,
+  // where the export has a subpath of its own.
+  const importsSubpath = allImports.some(
+    (declaration) =>
+      bindsValue(declaration) &&
+      (declaration.source.value.startsWith(`${moduleName}/`) ||
+        namespaceSubpaths.some(
+          (subpath) => subpath.moduleName === declaration.source.value,
+        )),
+  );
+
+  // `ns.Arr` is the whole of `Arr`, which such a file avoids: there the export is
+  // added from its subpath, unless an import from the module brings it in as a
+  // type.
+  const avoidsNamespace = (exportName: string): boolean =>
+    mayTakeSubpath &&
+    importsSubpath &&
+    subpathOf(exportName) !== undefined &&
+    named.every(({ specifier }) => importedNameOf(specifier) !== exportName);
+
   const bindings = exportNames.map((exportName) => {
     const subpath = subpathOf(exportName);
 
@@ -825,8 +894,8 @@ const bindNames = (
       allImports,
       named,
       exportName,
-      namespaceName,
-      subpath === undefined
+      avoidsNamespace(exportName) ? undefined : namespaceName,
+      subpath === undefined || !mayTakeSubpath
         ? undefined
         : namespaceImportOf(program, subpath.moduleName),
     );
@@ -838,15 +907,8 @@ const bindNames = (
 
   const defined = bindings.filter((b) => b !== undefined);
 
-  // A file that imports from a subpath of the module already (`import * as Num
-  // from 'ts-data-forge/number'`) takes what a fix adds the same way, where the
-  // export has a subpath of its own.
-  const followsSubpaths = allImports.some((declaration) =>
-    declaration.source.value.startsWith(`${moduleName}/`),
-  );
-
   const viaSubpath = (localName: string): NamespaceSubpath | undefined =>
-    followsSubpaths ? subpathOf(localName) : undefined;
+    importsSubpath ? subpathOf(localName) : undefined;
 
   const toAdd = defined.flatMap((b) =>
     b.isAdded && viaSubpath(b.localName) === undefined ? [b.localName] : [],
@@ -880,7 +942,7 @@ const bindNames = (
             host.hosts,
             toAdd,
           )),
-      ...addNamespaceImports(fixer, allImports, subpathsToAdd),
+      ...addNamespaceImports(fixer, program, allImports, subpathsToAdd),
     ],
   };
 };

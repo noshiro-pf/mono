@@ -246,6 +246,23 @@ namespace PreferNumSafeParseFloat {
 }
 
 /**
+ * @description In a file that imports from a subpath of `ts-data-forge`, disallow importing `Arr` or `Num` from `ts-data-forge` itself, which makes esbuild keep the whole of it.
+ *
+ *  ```md
+ *  | key        | value      |
+ *  | :--------- | :--------- |
+ *  | type       | suggestion |
+ *  | deprecated | false      |
+ *  | fixable    | code       |
+ *  ```
+ *
+ * @internal Reached by indexing the rules record by the rule's name.
+ */
+namespace NoMixedSubpathImport {
+  export type RuleEntry = Linter.StringSeverity;
+}
+
+/**
  * @description Remove a side-effect-only `import 'ts-data-forge';`, which binds no name and, the package being `sideEffects: false`, does nothing.
  *
  *  ```md
@@ -375,6 +392,7 @@ export type EslintTsDataForgeRules = Readonly<{
   'ts-data-forge/prefer-is-record-and-has-key': PreferIsRecordAndHasKey.RuleEntry;
   'ts-data-forge/prefer-num-safe-parse-int': PreferNumSafeParseInt.RuleEntry;
   'ts-data-forge/prefer-num-safe-parse-float': PreferNumSafeParseFloat.RuleEntry;
+  'ts-data-forge/no-mixed-subpath-import': NoMixedSubpathImport.RuleEntry;
   'ts-data-forge/no-side-effect-import': NoSideEffectImport.RuleEntry;
   'ts-data-forge/no-unnecessary-type-guard': NoUnnecessaryTypeGuard.RuleEntry;
   'ts-data-forge/prefer-comparison-over-nullish-guard': PreferComparisonOverNullishGuard.RuleEntry;
