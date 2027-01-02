@@ -4,6 +4,8 @@ import {
   isInSplitView,
   paneIdOfAnswer,
   paneIdOfFrameName,
+  reopenMenuTitle,
+  reopenSearch,
   splitOpenMenuTitle,
   splitOpenRequest,
   splitOpenSearch,
@@ -129,6 +131,64 @@ describe('splitOpenMenuTitle', () => {
       splitOpenMenuTitle('down', 'de'),
       'Open in a split below',
     );
+  });
+});
+
+describe('reopenSearch', () => {
+  test('puts the page alone in one pane, named after the tab', () => {
+    assert.deepStrictEqual(
+      paramsOf(
+        reopenSearch({
+          pageUrl: 'https://example.com/a?x=1&y=2#z',
+          tabTitle: 'Example',
+        }),
+      ),
+      [
+        ['layout', 'p'],
+        ['url', 'https://example.com/a?x=1&y=2#z'],
+        ['name', 'Example'],
+      ],
+    );
+  });
+
+  test('leaves the name out when the tab has no title', () => {
+    assert.deepStrictEqual(
+      paramsOf(
+        reopenSearch({
+          pageUrl: 'http://localhost:5173/',
+          tabTitle: '',
+        }),
+      ),
+      [
+        ['layout', 'p'],
+        ['url', 'http://localhost:5173/'],
+      ],
+    );
+  });
+
+  test('opens nothing when the page is not a web page', () => {
+    assert.isUndefined(
+      reopenSearch({ pageUrl: 'chrome://newtab/', tabTitle: 'New Tab' }),
+    );
+
+    assert.isUndefined(
+      reopenSearch({
+        pageUrl: `${splitViewPageUrl}?ws=default`,
+        tabTitle: undefined,
+      }),
+    );
+
+    assert.isUndefined(reopenSearch({ pageUrl: undefined, tabTitle: 'A' }));
+  });
+});
+
+describe('reopenMenuTitle', () => {
+  test('is Japanese when the UI is', () => {
+    assert.strictEqual(reopenMenuTitle('ja-JP'), 'Split View で開き直す');
+  });
+
+  test('is English otherwise', () => {
+    assert.strictEqual(reopenMenuTitle('en-US'), 'Reopen in Split View');
   });
 });
 

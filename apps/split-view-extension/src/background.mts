@@ -36,6 +36,8 @@ import {
   isInSplitView,
   loadWorkspaceRegistry,
   openEveryWorkspaceInTabs,
+  reopenMenuTitle,
+  reopenSearch,
   splitOpenMenuTitle,
   splitOpenRequest,
   splitOpenSearch,
@@ -48,8 +50,9 @@ import {
  * The split view manages its own header-stripping rule from the page, because
  * the page is what knows which tab it is in; the worker is here for the events
  * a page cannot see — the toolbar button being clicked, its own tab being
- * closed, and a page or a link asked to be opened in a split from the context
- * menu — which, in a split view, is passed on to the page.
+ * closed, a page or a link asked to be opened in a split from the context menu
+ * — which, in a split view, is passed on to the page — and a tab asked to be
+ * reopened in a split view of its own.
  *
  * A pull request on GitHub is opened in a split view by
  * `github-view-defaults-extension`, which opens `split.html` itself; nothing
@@ -85,6 +88,12 @@ chrome.runtime.onStartup.addListener(() => {
 });
 
 chrome.contextMenus.onClicked.addListener((info, tab) => {
+  if (info.menuItemId === reopenMenuItemId) {
+    reopenInSplitView(info, tab).catch(console.error);
+
+    return;
+  }
+
   const direction = splitDirectionOfMenuItem(info.menuItemId);
 
   if (direction !== undefined) {
@@ -397,6 +406,29 @@ const splitPaneInSplitView = async (
 };
 
 /**
+ * Opens `split.html` with `search` where `tab` is, and closes `tab` — unless it
+ * is pinned: the split view cannot take its place in the pinned strip, and
+ * closing it would take it out.
+ */
+const replaceTabWithSplitView = async (
+  search: string,
+  tab: MenuTab & Readonly<{ id: number }>,
+): Promise<void> => {
+  // Created before the tab is closed, so that a failure to open leaves the user
+  // where they were.
+  await chrome.tabs.create({
+    url: `${chrome.runtime.getURL(splitViewPagePath)}${search}`,
+    openerTabId: tab.id,
+    windowId: tab.windowId,
+    index: tab.index + 1,
+  });
+
+  if (!tab.pinned) {
+    await chrome.tabs.remove(tab.id);
+  }
+};
+
+/**
  * The context menu's "open to the right" and "open below" items were chosen.
  *
  * In a split view, the pane the menu was opened in is split as its `||` and `=`
@@ -414,14 +446,7 @@ const openInSplit = async (
   info: Readonly<
     Pick<chrome.contextMenus.OnClickData, 'frameId' | 'linkUrl' | 'pageUrl'>
   >,
-  tab:
-    | Readonly<
-        Pick<
-          chrome.tabs.Tab,
-          'id' | 'index' | 'windowId' | 'title' | 'incognito' | 'pinned'
-        >
-      >
-    | undefined,
+  tab: MenuTab | undefined,
 ): Promise<void> => {
   // A tab Chrome does not name cannot be told to be a normal one either.
   if (tab?.id === undefined || tab.incognito) {
@@ -445,21 +470,46 @@ const openInSplit = async (
     return;
   }
 
-  // Created before the tab is closed, so that a failure to open leaves the user
-  // where they were.
-  await chrome.tabs.create({
-    url: `${chrome.runtime.getURL(splitViewPagePath)}${search}`,
-    openerTabId: tab.id,
-    windowId: tab.windowId,
-    index: tab.index + 1,
+  await replaceTabWithSplitView(search, { ...tab, id: tab.id });
+};
+
+/**
+ * The "reopen in Split View" item was chosen, in a page's context menu or in
+ * the toolbar button's: the tab's page opens alone in a split view of one pane,
+ * which takes the tab's place as "open to the right" has a new split view take
+ * it.
+ *
+ * The toolbar button's menu has no page, so the address is the tab's. A tab
+ * whose page is not a web page opens nothing, and neither does a split view's
+ * own tab, which is in a split view already; nor, for the reason `openInSplit`
+ * gives, does an incognito one.
+ */
+const reopenInSplitView = async (
+  info: Readonly<Pick<chrome.contextMenus.OnClickData, 'pageUrl'>>,
+  tab: MenuTab | undefined,
+): Promise<void> => {
+  if (tab?.id === undefined || tab.incognito) {
+    return;
+  }
+
+  const search = reopenSearch({
+    pageUrl: info.pageUrl ?? tab.url,
+    tabTitle: tab.title,
   });
 
-  // A pinned tab is kept: the split view cannot take its place in the pinned
-  // strip, and closing it would take it out.
-  if (!tab.pinned) {
-    await chrome.tabs.remove(tab.id);
+  if (search === undefined) {
+    return;
   }
+
+  await replaceTabWithSplitView(search, { ...tab, id: tab.id });
 };
+
+type MenuTab = Readonly<
+  Pick<
+    chrome.tabs.Tab,
+    'id' | 'index' | 'windowId' | 'title' | 'url' | 'incognito' | 'pinned'
+  >
+>;
 
 const splitDirectionOfMenuItem = (
   menuItemId: string | number,
@@ -491,11 +541,26 @@ const replaceContextMenus = async (): Promise<void> => {
       targetUrlPatterns: Array.from(webPageUrlPatterns),
     });
   }
+
+  chrome.contextMenus.create({
+    id: reopenMenuItemId,
+    title: reopenMenuTitle(uiLanguage),
+    // On a page as "open to the right" is, and on the toolbar button, which
+    // reaches the tab whatever is under the pointer. `page` leaves out a click
+    // on a text field and the toolbar button has no such limit, which is
+    // accepted: reopening reloads the page whichever way it is reached, so what
+    // was typed is lost by the choice itself.
+    contexts: ['page', 'action'],
+    // Shown inside a split view's panes too, where it opens nothing: the tab is
+    // a split view already, and Chrome offers no pattern to leave them out.
+    documentUrlPatterns: Array.from(webPageUrlPatterns),
+  });
 };
 
 /**
  * The context menu's items: "open to the right" and "open below" on any web
- * page and any link on one.
+ * page and any link on one, and "reopen in Split View" on any web page and on
+ * the toolbar button.
  *
  * Created on install and on update, which is when Chrome forgets them, and on
  * startup, so that the titles follow a change of Chrome's language; they are
@@ -517,6 +582,8 @@ const splitMenuItems = [
   { id: 'open-in-split-right', direction: 'right' },
   { id: 'open-in-split-down', direction: 'down' },
 ] as const;
+
+const reopenMenuItemId = 'reopen-in-split-view';
 
 const webPageUrlPatterns = ['http://*/*', 'https://*/*'] as const;
 
