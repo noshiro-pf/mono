@@ -85,6 +85,50 @@ describe('checkPluginLibraryPeers', () => {
     );
   });
 
+  test('passes a plugin that has its library in dependencies and not as a peer', () => {
+    const result = checkPluginLibraryPeers([
+      library('ts-data-forge', '15.1.1'),
+      {
+        ...plugin('eslint-plugin-ts-data-forge', {}),
+        dependencies: { 'ts-data-forge': 'workspace:*' },
+      },
+    ]);
+
+    assert.deepStrictEqual(result, Result.ok(1));
+  });
+
+  test('fails a plugin that has its library in dependencies and as a peer', () => {
+    const result = checkPluginLibraryPeers([
+      library('ts-data-forge', '15.1.1'),
+      {
+        ...plugin('eslint-plugin-ts-data-forge', {
+          'ts-data-forge': 'workspace:^15.0.0',
+        }),
+        dependencies: { 'ts-data-forge': 'workspace:*' },
+      },
+    ]);
+
+    assert.isTrue(Result.isErr(result));
+
+    assert.include(
+      result.value,
+      'eslint-plugin-ts-data-forge: "ts-data-forge" is in dependencies and among the peers too',
+    );
+  });
+
+  test('fails a peer mark left behind by a library in dependencies', () => {
+    const result = checkPluginLibraryPeers([
+      library('ts-data-forge', '15.1.1'),
+      {
+        ...plugin('eslint-plugin-ts-data-forge', {}),
+        dependencies: { 'ts-data-forge': 'workspace:*' },
+        peerDependenciesMeta: { 'ts-data-forge': { optional: true } },
+      },
+    ]);
+
+    assert.isTrue(Result.isErr(result));
+  });
+
   test('takes the longest library name the plugin is named after', () => {
     const result = checkPluginLibraryPeers([
       library('synstate', '9.2.0'),

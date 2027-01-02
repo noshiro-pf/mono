@@ -15,16 +15,23 @@ import { projectRootPath } from '../project-root-path.mjs';
 /**
  * Fails when a published ESLint plugin named after a published library of the
  * workspace — `eslint-plugin-<library>` or `eslint-plugin-<library>-<suffix>`,
- * the longest such library — does not name that library in `peerDependencies`
- * as `workspace:` and the range of the major the library is at
- * (`workspace:^9.0.0` for 9.2.0, `workspace:^0.13.0` for 0.13.1), marked
- * optional in `peerDependenciesMeta`.
+ * the longest such library — neither depends on that library nor names it in
+ * `peerDependencies` as `workspace:` and the range of the major the library is
+ * at (`workspace:^9.0.0` for 9.2.0, `workspace:^0.13.0` for 0.13.1), marked
+ * optional in `peerDependenciesMeta`. Fails too when a plugin does both.
  *
  * The range says which major of the library the rules are written for, so that
  * a project on another major is told at install (pnpm warns; npm can refuse) that
- * it wants another version of the plugin. It is optional because `eslint-config-typed` depends on every
- * plugin, and a project that uses the config without the library must not be
- * asked to install it.
+ * it wants another version of the plugin. It is optional because
+ * `eslint-config-typed` depends on every plugin, and a project that uses the
+ * config without the library must not be asked to install it.
+ *
+ * A plugin that itself imports the library has it in `dependencies` instead,
+ * and must not name it as a peer too: npm then ignores the peer, so nothing is
+ * reported, and pnpm ignores the dependency. With pnpm the plugin runs on the
+ * project's copy of the library, whatever its major, and pnpm 9 and 10 install
+ * none when the project has none, since the peer is optional: the plugin then
+ * fails to load (`Cannot find package 'ts-data-forge'`).
  *
  * `workspace:` links the library in the workspace, where a bare range would
  * have pnpm resolve it from the registry, and `pnpm publish` writes the range
@@ -59,7 +66,7 @@ export const checkPluginLibraryPeers = (
   return Arr.isNonEmpty(violations)
     ? Result.err(
         [
-          `❌ ${violations.length} problem(s): an ESLint plugin names the library it is for as an optional peer of the major the library is at.`,
+          `❌ ${violations.length} problem(s): an ESLint plugin depends on the library it is for, or names it as an optional peer of the major the library is at.`,
           '',
           ...violations.map((violation) => `  - ${violation}`),
           '',
@@ -74,6 +81,7 @@ export type WorkspaceManifest = Readonly<{
   name: string;
   version?: string;
   private?: boolean;
+  dependencies?: ReadonlyRecord<string, string>;
   peerDependencies?: ReadonlyRecord<string, string>;
   peerDependenciesMeta?: ReadonlyRecord<
     string,
@@ -124,10 +132,19 @@ const violationsOf = (
 
   const actual = plugin.peerDependencies?.[library.name];
 
+  if (plugin.dependencies?.[library.name] !== undefined) {
+    return actual === undefined &&
+      plugin.peerDependenciesMeta?.[library.name] === undefined
+      ? []
+      : [
+          `${plugin.name}: "${library.name}" is in dependencies and among the peers too; take it out of peerDependencies and peerDependenciesMeta`,
+        ];
+  }
+
   const range =
     actual === undefined
       ? ([
-          `${plugin.name}: peerDependencies has no "${library.name}"; write ${expected}`,
+          `${plugin.name}: peerDependencies has no "${library.name}"; write ${expected}, or, when the code it publishes imports the library, put it in dependencies instead`,
         ] as const)
       : `"${library.name}": "${actual}"` === expected
         ? ([] as const)
@@ -186,6 +203,9 @@ const readManifests = async (): Promise<readonly WorkspaceManifest[]> => {
       ...(hasKey(json, 'private') && json.private === true
         ? { private: true }
         : {}),
+      ...(hasKey(json, 'dependencies')
+        ? { dependencies: stringRecordOf(json.dependencies) ?? {} }
+        : {}),
       ...(hasKey(json, 'peerDependencies')
         ? { peerDependencies: stringRecordOf(json.peerDependencies) ?? {} }
         : {}),
@@ -211,6 +231,6 @@ if (isDirectlyExecuted(import.meta.url)) {
   }
 
   console.info(
-    `${result.value} ESLint plugin(s) named after a library of the workspace; each names it as an optional peer of its major.`,
+    `${result.value} ESLint plugin(s) named after a library of the workspace; each depends on it or names it as an optional peer of its major.`,
   );
 }

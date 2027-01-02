@@ -47,7 +47,7 @@ npm install --save-dev eslint-plugin-ts-std-forge
 
 Requires ESLint 9+ (flat config) and TypeScript. Most rules are type-aware and need a configured TypeScript project.
 
-`ts-std-forge` is an optional peer dependency whose range is the major of `ts-std-forge` the rules are written for. On another major, the package manager reports the mismatch at install (pnpm warns; npm can refuse without `--legacy-peer-deps`); use the version of this plugin released for that major.
+The rules are written for the major of `ts-std-forge` that the installed version of this plugin depends on (`npm view eslint-plugin-ts-std-forge@<version> dependencies.ts-std-forge` prints it). The package manager does not compare it with the `ts-std-forge` of your project; on another major, use the version of this plugin released for that major.
 
 ## Usage (flat config)
 
