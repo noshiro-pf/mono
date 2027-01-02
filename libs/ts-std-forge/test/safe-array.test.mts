@@ -115,6 +115,14 @@ describe('SafeArray.create', () => {
     assert.deepStrictEqual(result.value, []);
   });
 
+  test('leaves no hole, for undefined too', () => {
+    const result = SafeArray.create(1000, undefined);
+
+    assert.isTrue(Result.isOk(result));
+
+    expect(Object.keys(result.value)).toHaveLength(1000);
+  });
+
   test('shares one reference across the elements', () => {
     const init: Readonly<{ tag: string }> = { tag: 'x' } as const;
 

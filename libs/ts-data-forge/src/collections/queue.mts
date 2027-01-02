@@ -1,3 +1,4 @@
+import { filledArray } from '../filled-array-impl.mjs';
 import { Optional } from '../functional/index.mjs';
 import { range } from '../iterator/index.mjs';
 import {
@@ -240,10 +241,7 @@ class QueueClass<T> implements Queue<T> {
       Math.max(QueueClass.#INITIAL_CAPACITY, initialValues.length * 2),
     );
 
-    this.#mut_buffer = Array.from<unknown, T | undefined>(
-      { length: initialCapacity },
-      () => undefined,
-    );
+    this.#mut_buffer = filledArray<T | undefined>(initialCapacity, undefined);
 
     this.#mut_head = 0;
 
@@ -267,10 +265,7 @@ class QueueClass<T> implements Queue<T> {
   #resize(): void {
     const newCapacity = asPositiveUint32(this.#mut_capacity * 2);
 
-    const newBuffer = Array.from<unknown, T | undefined>(
-      { length: newCapacity },
-      () => undefined,
-    );
+    const newBuffer = filledArray<T | undefined>(newCapacity, undefined);
 
     // Copy elements in order from head to tail
     for (const i of range(asSafeUint(this.#mut_size))) {

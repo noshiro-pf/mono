@@ -11,7 +11,13 @@ import { gfmFromMarkdown } from 'mdast-util-gfm';
 import { gfm } from 'micromark-extension-gfm';
 import { decodeNumericCharacterReference } from 'micromark-util-decode-numeric-character-reference';
 import { asciiLowerCase, outsideCodeFences } from 'pr-report-core';
-import { Arr, isNonNullObject, Result } from 'ts-data-forge';
+import {
+  Arr,
+  asUint32,
+  castMutable,
+  isNonNullObject,
+  Result,
+} from 'ts-data-forge';
 import type { DeepReadonly } from 'ts-type-forge';
 
 /**
@@ -304,7 +310,7 @@ const lineOf = (text: string, start: number): readonly number[] =>
   text
     .split('\n')
     .flatMap((segment, offset) =>
-      Array.from({ length: segment.length + 1 }, () => start + offset),
+      Arr.create(asUint32(segment.length + 1), start + offset),
     )
     .slice(0, text.length);
 
@@ -504,9 +510,8 @@ const asWritten = (source: string): readonly ProseBlock[] => {
   );
 
   // The first break after each line, -1 for none, in one pass from the end.
-  const mut_nextBreaks: number[] = Array.from(
-    { length: lines.length },
-    () => -1,
+  const mut_nextBreaks: number[] = castMutable(
+    Arr.create(asUint32(lines.length), -1),
   );
 
   for (let mut_i = lines.length - 2; mut_i >= 0; mut_i -= 1) {
@@ -618,7 +623,7 @@ const firstLineOf = (node: MarkdownNode): number =>
 const onLine = (text: string, line: number): ProseBlock =>
   ({
     text,
-    lines: Array.from({ length: text.length }, () => line),
+    lines: Arr.create(asUint32(text.length), line),
   }) as const;
 
 /** `text` from `line` on, each line break in it a space. */

@@ -445,6 +445,11 @@ import, not adding `ts-type-forge/global` to a tsconfig.
   types; the rule reports `in` too. On a union of `Exact<…>` values, built with
   `pickExact`, `hasKey` narrows both ways and does tell the shapes apart.
 - `Arr.seq` and similar take an `Int`; cast with `asUint32`.
+- `Arr.zeros(n)` and `Arr.create(n, value)` for an array of one value, not
+  `Array.from({ length: n }, () => value)`, which takes about 9 times as long at
+  10 elements and 30 times at 1,000
+  (`libs/ts-data-forge/documents/reports/array-initialization.md`).
+  `Array.from` with a function is for a new value per element.
 - `memoizeFunction` to memoize a function, `fastDeepEqual` for deep equality.
 - In tests, `assert.isTrue(Result.isErr(result))` rather than
   `expect(Result.isErr(result)).toBe(true)`.

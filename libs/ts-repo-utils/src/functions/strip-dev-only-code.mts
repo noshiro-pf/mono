@@ -1,6 +1,13 @@
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
-import { Arr, isNotUndefined, Result, unknownToString } from 'ts-data-forge';
+import {
+  Arr,
+  asUint32,
+  castMutable,
+  isNotUndefined,
+  Result,
+  unknownToString,
+} from 'ts-data-forge';
 import type { DeepReadonly } from 'ts-type-forge';
 import * as ts from 'typescript';
 import { glob } from './glob.mjs';
@@ -801,9 +808,8 @@ const eraseRanges = (source: string, ranges: readonly EraseRange[]): string => {
     return source;
   }
 
-  const mut_erased: boolean[] = Array.from(
-    { length: source.length },
-    () => false,
+  const mut_erased: boolean[] = castMutable(
+    Arr.create(asUint32(source.length), false),
   );
 
   for (const [start, end] of ranges) {

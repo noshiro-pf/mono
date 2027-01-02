@@ -6,7 +6,12 @@ import type {
 } from 'ts-type-forge';
 import { expectType } from '../../expect-type.mjs';
 import { range as rangeIterator } from '../../iterator/index.mjs';
-import { asNonZeroSafeInt, asSafeUint, asUint32 } from '../../number/index.mjs';
+import {
+  asNonZeroSafeInt,
+  asSafeInt,
+  asSafeUint,
+  asUint32,
+} from '../../number/index.mjs';
 import type { SizeType } from '../../types.mjs';
 import {
   copy,
@@ -18,6 +23,16 @@ import {
   seq,
   zeros,
 } from './array-utils-creation.mjs';
+
+/**
+ * Lengths the parameter types refuse and `new Array` throws on, with the length
+ * `Array.from` gives for each.
+ */
+const unsafeLengths = [
+  { length: -1, expected: 0 },
+  { length: 2.5, expected: 2 },
+  { length: Number.NaN, expected: 0 },
+] as const;
 
 describe('Arr creations', () => {
   describe(zeros, () => {
@@ -63,6 +78,21 @@ describe('Arr creations', () => {
       // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
       assert.isTrue(result.every((x) => x === 0));
     });
+
+    test('should leave no hole', () => {
+      const result = zeros(asUint32(1000));
+
+      // `every` skips a hole; the keys do not show one.
+      expect(Object.keys(result)).toHaveLength(1000);
+    });
+
+    test.each(unsafeLengths)(
+      'should keep what Array.from gives for the length $length',
+      ({ length, expected }) => {
+        // eslint-disable-next-line total-functions/no-unsafe-type-assertion
+        expect(zeros(length as 0)).toHaveLength(expected);
+      },
+    );
 
     test('should work with curried version', () => {
       const createTenZeros = zeros(10);
@@ -113,6 +143,21 @@ describe('Arr creations', () => {
 
       expect(result[99]).toBe(99);
     });
+
+    test.each([0, 1, 2, 1000])('should equal the indices below %i', (n) => {
+      assert.deepStrictEqual<readonly number[]>(
+        seq(asUint32(n)),
+        Array.from({ length: n }, (_, i) => i),
+      );
+    });
+
+    test.each(unsafeLengths)(
+      'should keep what Array.from gives for the length $length',
+      ({ length, expected }) => {
+        // eslint-disable-next-line total-functions/no-unsafe-type-assertion
+        expect(seq(length as 0)).toHaveLength(expected);
+      },
+    );
 
     test('should work with curried version', () => {
       const createFiveSeq = seq(5);
@@ -196,6 +241,24 @@ describe('Arr creations', () => {
 
       assert.deepStrictEqual(result, []);
     });
+
+    test('should leave no hole, for undefined too', () => {
+      const result = create(asUint32(1000), undefined);
+
+      expect(Object.keys(result)).toHaveLength(1000);
+    });
+
+    test('should return a new array on each call', () => {
+      assert.notStrictEqual(create(3, 0), create(3, 0));
+    });
+
+    test.each(unsafeLengths)(
+      'should keep what Array.from gives for the length $length',
+      ({ length, expected }) => {
+        // eslint-disable-next-line total-functions/no-unsafe-type-assertion
+        expect(create(length as 0, 'a')).toHaveLength(expected);
+      },
+    );
 
     test('newArray is alias for create', () => {
       const created1 = create(3, 'test');
@@ -369,6 +432,32 @@ describe('Arr creations', () => {
         asSafeUint(2),
         asSafeUint(4),
       ]);
+    });
+
+    test.each([
+      [0, 300, 7],
+      [-20, 20, 3],
+      [20, -20, -3],
+      [0, 10, -1],
+      [Number.MAX_SAFE_INTEGER - 2, Number.MAX_SAFE_INTEGER, 1],
+      [Number.MAX_SAFE_INTEGER - 2, Number.MAX_SAFE_INTEGER, 2 ** 52],
+      [Number.MIN_SAFE_INTEGER + 2, Number.MIN_SAFE_INTEGER, -1],
+    ])('range(%i, %i, %i) should equal the iterator', (start, end, step) => {
+      const args = [
+        asSafeInt(start),
+        asSafeInt(end),
+        asNonZeroSafeInt(step),
+      ] as const;
+
+      assert.deepStrictEqual(
+        range(...args),
+        Array.from(rangeIterator(...args)),
+      );
+    });
+
+    test('should throw on a start that is no safe integer', () => {
+      // eslint-disable-next-line total-functions/no-unsafe-type-assertion
+      expect(() => range(0.5 as 0, 3)).toThrow(TypeError);
     });
 
     test('start > end, step < 0', () => {

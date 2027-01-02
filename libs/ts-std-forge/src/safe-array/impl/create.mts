@@ -73,7 +73,7 @@ export const create = <const V,>(
   }
 
   return Result.mapErr(
-    Result.fromThrowable(() => Array.from({ length }, () => init)),
+    Result.fromThrowable(() => filledArray(length, init)),
     toUnexpectedError,
   );
 };
@@ -81,3 +81,32 @@ export const create = <const V,>(
 /** The failure type of {@link create}. */
 export type CreateError =
   Readonly<{ kind: 'invalid-length'; length: number }> | UnexpectedError;
+
+/**
+ * The longest array `new Array(length)` still backs with consecutive slots on
+ * V8 (2^25). One element more and it starts as a hash table, which Node.js 22
+ * then fills more slowly than `Array.from` and with several times its memory.
+ *
+ * No test goes past it: one such array takes seconds and over 600 MB.
+ */
+const maxPreallocatedLength = 2 ** 25;
+
+/**
+ * `Array.from({ length }, () => init)`, made 9 times as fast at 10 slots and
+ * about 30 times at 1,000, since `Array.from` calls the function once per slot.
+ * The measurements are in ts-data-forge's
+ * `documents/reports/array-initialization.md`. `length` is one the constructor
+ * takes.
+ */
+const filledArray = <V,>(length: number, init: V): readonly V[] => {
+  if (maxPreallocatedLength < length) {
+    return Array.from({ length }, () => init);
+  }
+
+  // `new Array` is banned for the holes it makes. These are all filled before
+  // the array is handed to anyone.
+  // eslint-disable-next-line unicorn/no-new-array, no-restricted-syntax, @typescript-eslint/no-deprecated
+  const mut_array = new Array<V>(length);
+
+  return mut_array.fill(init);
+};
