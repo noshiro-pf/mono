@@ -3,6 +3,7 @@ import { AST_NODE_TYPES, type TSESLint } from '@typescript-eslint/utils';
 import dedent from 'dedent';
 import {
   composedOf,
+  createNoMixedSubpathImport,
   createNoSideEffectImport,
   createPreferArrayIsArray,
   createPreferEmptinessGuard,
@@ -317,6 +318,60 @@ ruleTester.run(
   },
 );
 
+ruleTester.run(
+  'createNoMixedSubpathImport',
+  createNoMixedSubpathImport({
+    moduleName: 'my-lib',
+    namespaceSubpaths: [
+      { exportName: 'Xs', moduleName: 'my-lib/xs' },
+      { exportName: 'Ys', moduleName: 'my-lib/ys' },
+    ],
+  }),
+  {
+    valid: [
+      {
+        name: 'a subpath it is not told of',
+        code: dedent`
+          import { Xs } from 'my-lib';
+          import { z } from 'my-lib/zs';
+        `,
+      },
+      {
+        name: 'an export it is not told of',
+        code: dedent`
+          import { f } from 'my-lib';
+          import { x } from 'my-lib/xs';
+        `,
+      },
+    ],
+    invalid: [
+      {
+        name: 'imports the namespace from the subpath it is given',
+        code: dedent`
+          import { Ys } from 'my-lib';
+          import { x } from 'my-lib/xs';
+        `,
+        output: dedent`
+          import * as Ys from 'my-lib/ys';
+          import { x } from 'my-lib/xs';
+        `,
+        errors: [
+          {
+            messageId: 'useSubpath',
+            data: {
+              exportName: 'Ys',
+              moduleName: 'my-lib',
+              subpath: 'my-lib/ys',
+              imported: 'my-lib/xs',
+              localName: 'Ys',
+            },
+          },
+        ],
+      },
+    ],
+  },
+);
+
 const typedRuleTester = new RuleTester({
   languageOptions: {
     parserOptions: {
@@ -445,6 +500,13 @@ typedRuleTester.run(
 describe(ruleFactoriesOf, () => {
   test('names the factory each rule was built by', () => {
     const cases = [
+      [
+        createNoMixedSubpathImport,
+        createNoMixedSubpathImport({
+          moduleName: 'm',
+          namespaceSubpaths: [],
+        }),
+      ],
       [
         createNoSideEffectImport,
         createNoSideEffectImport({

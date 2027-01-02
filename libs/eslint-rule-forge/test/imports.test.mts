@@ -301,6 +301,12 @@ ruleTester.run(
         errors: [{ messageId: 'result', data: { result: 'names' } }],
       },
       {
+        name: 'code on the directive line goes below the import',
+        code: "'use client'; probe(/* c */ 0);",
+        output: "'use client';\nimport { a } from 'm'; probe(/* c */ 0);",
+        errors: [{ messageId: 'result', data: { result: 'names' } }],
+      },
+      {
         name: 'a comment on the directive line stays on it',
         code: dedent`
           'use client'; // about this line
@@ -1049,6 +1055,96 @@ ruleTester.run(
         output: null,
         errors: [{ messageId: 'result', data: { result: 'Ar' } }],
       },
+      {
+        name: "added from its subpath rather than read through the module's namespace, where the file imports a value from a subpath",
+        code: dedent`
+          import * as ns from 'm';
+          import { x } from 'm/a';
+          probe(0);
+        `,
+        output: dedent`
+          import * as ns from 'm';
+          import { x } from 'm/a';
+          import * as A from 'm/a';
+          probe(0);
+        `,
+        errors: [{ messageId: 'result', data: { result: 'A' } }],
+      },
+      {
+        name: 'added below a comment that ends the line of the last import',
+        code: dedent`
+          import { x } from 'm/a'; // about this line
+          probe(0);
+        `,
+        output: dedent`
+          import { x } from 'm/a'; // about this line
+          import * as A from 'm/a';
+          probe(0);
+        `,
+        errors: [{ messageId: 'result', data: { result: 'A' } }],
+      },
+      {
+        name: 'added right after the last import where code follows it on its line',
+        code: "import { x } from 'm/a'; probe(/* c */ 0);",
+        output:
+          "import { x } from 'm/a';\nimport * as A from 'm/a'; probe(/* c */ 0);",
+        errors: [{ messageId: 'result', data: { result: 'A' } }],
+      },
+      {
+        name: 'added by name beside a type-only import of a subpath',
+        code: dedent`
+          import { b } from 'm';
+          import type { X } from 'm/a';
+          probe(0);
+        `,
+        output: dedent`
+          import { b, A } from 'm';
+          import type { X } from 'm/a';
+          probe(0);
+        `,
+        errors: [{ messageId: 'result', data: { result: 'A' } }],
+      },
+      {
+        name: "read through the module's namespace where a local binding shadows the subpath's",
+        code: dedent`
+          import * as ns from 'm';
+          import * as A from 'm/a';
+          const f = (A) => {
+            probe(0);
+          };
+        `,
+        output: null,
+        errors: [{ messageId: 'result', data: { result: 'ns.A' } }],
+      },
+      {
+        name: "read through the module's namespace where a local binding has the name",
+        code: dedent`
+          import * as ns from 'm';
+          import { x } from 'm/a';
+          const f = (A) => {
+            probe(0);
+          };
+        `,
+        output: null,
+        errors: [{ messageId: 'result', data: { result: 'ns.A' } }],
+      },
+      ...[
+        "import type { X } from 'm/a';",
+        "import { type X } from 'm/a';",
+        "import 'm/a';",
+        "import { x } from 'm/a'; import { A } from 'other';",
+        "import { x } from 'm/a'; import { type A } from 'm';",
+        "import { x } from 'm/a'; import { type A as T } from 'm';",
+      ].map((others) => ({
+        name: `read through the module's namespace beside: ${others}`,
+        code: dedent`
+          import * as ns from 'm';
+          ${others}
+          probe(0);
+        `,
+        output: null,
+        errors: [{ messageId: 'result' as const, data: { result: 'ns.A' } }],
+      })),
       {
         name: 'refused where a local binding shadows the namespace',
         code: dedent`
