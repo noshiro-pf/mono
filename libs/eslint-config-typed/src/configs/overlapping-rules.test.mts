@@ -139,6 +139,15 @@ describe('rules whose reports another rule already makes', () => {
       `,
     },
     {
+      preset: 'typescript',
+      kept: '@stylistic/padding-line-between-statements',
+      dropped: ['import-x/newline-after-import'],
+      code: dedent`
+        import { Arr } from 'ts-data-forge';
+        export const xs = Arr.zeros(3);
+      `,
+    },
+    {
       preset: 'node',
       kept: 'unicorn/prefer-node-protocol',
       dropped: ['n/prefer-node-protocol'],

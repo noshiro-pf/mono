@@ -527,7 +527,7 @@ Pre-configured rule sets that can be imported and customized:
 | **`eslintImportsRules`**                   | `eslint-plugin-import-x`               | Import/export rules                                    |
 | **`eslintSecurityRules`**                  | `eslint-plugin-security`               | Security best practices                                |
 | **`eslintTreeShakableRules`**              | `eslint-plugin-tree-shakable`          | Tree-shaking optimization rules                        |
-| **`eslintStylisticRules`**                 | `@stylistic/eslint-plugin`             | Stylistic formatting rules disabled to mirror Prettier |
+| **`eslintStylisticRules`**                 | `@stylistic/eslint-plugin`             | Off for Prettier except blank lines and quote style    |
 | **`eslintTsRestrictionsRules`**            | `eslint-plugin-ts-restrictions`        | Restrict some syntax in TypeScript                     |
 | **`eslintTsUiRestrictionsRules`**          | `eslint-plugin-ts-ui-restrictions`     | Keyboard handler and JSX pitfalls in UI code           |
 | **`eslintNRules`**                         | `eslint-plugin-n`                      | Node.js-specific rules                                 |

@@ -123,13 +123,12 @@ export const eslintImportsRules = {
   //     'newlines-between': 'never',
   //   },
   // ],
-  'import-x/newline-after-import': [
-    'error',
-    {
-      considerComments: false, // Must be false for consistency with the @stylistic/padding-line-between-statements rule
-      count: 1,
-    },
-  ],
+  // Covered by @stylistic/padding-line-between-statements, which requires a
+  // blank line after an import before any statement that is not an import.
+  // Wherever that rule does not run (index files in eslintConfigForTypeScript,
+  // a config or an eslint-disable comment that turns it off, or a config that
+  // leaves out eslintStylisticRules), nothing asks for that blank line.
+  'import-x/newline-after-import': 'off',
 
   'import-x/max-dependencies': 'off',
   'import-x/no-unassigned-import': [
