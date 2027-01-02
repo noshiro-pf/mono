@@ -92,8 +92,9 @@ test(
       .getByTestId('title')
       .fill('一覧に載るイベント');
 
-    // `fetchEventListOfUser` lists only the events one has answered, leaving
-    // out one only created, so this one is answered before the list is opened.
+    // The list shows an event one created without an answer too; this one is
+    // answered to check that the form fills in the account's name and the answer
+    // is saved under it.
     const answerPage = await submitAndOpenAnswerPage(page, context);
 
     // A new tab: Auth restores the user there before the answer form can fill
