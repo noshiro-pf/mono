@@ -1,4 +1,6 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
+import { Arr } from 'ts-data-forge';
+import type { DeepReadonly } from 'ts-type-forge';
 
 test('overview shows the checks', { tag: '@smoke' }, async ({ page }) => {
   await page.goto(demo);
@@ -286,6 +288,36 @@ test(
   },
 );
 
+test(
+  'the controls of a form row line up when a label wraps',
+  { tag: '@smoke' },
+  async ({ page }) => {
+    // Four columns, so that the defined contribution tab's checkbox shares a
+    // row with an input.
+    await page.setViewportSize({ width: 1000, height: 720 });
+
+    await page.goto(demo);
+
+    const overview = await formRows(page, '概要');
+
+    await page.getByTestId('tab-dc').click();
+
+    const definedContribution = await formRows(page, '確定拠出年金');
+
+    await page.getByTestId('tab-housing-loan').click();
+
+    const housingLoan = await formRows(page, '住宅ローン');
+
+    const tabs = [overview, definedContribution, housingLoan] as const;
+
+    expect
+      .soft(tabs.map((t) => t.mixesWrappedLabels))
+      .toStrictEqual([true, true, true]);
+
+    expect.soft(tabs.map((t) => t.outOfLine)).toStrictEqual([[], [], []]);
+  },
+);
+
 test('asks to sign in', { tag: '@smoke' }, async ({ page }) => {
   await page.goto(app);
 
@@ -346,3 +378,114 @@ const partialPlanFile = {
 
 /** The app as published, which starts at the sign-in screen. */
 const app = '/mono/life-plan-simulator/';
+
+/**
+ * The rows of the forms on the tab named `tab`, which is open, after the label
+ * of each form's first field and of each checkbox is made long enough to wrap
+ * whatever the fonts: whether any row has a wrapped label beside a one-line
+ * one, the case this checks, and the rows whose controls are not level, each as
+ * the vertical middles of its controls (a checkbox's box, an input, a select or
+ * an output). A wrapped label makes its grid cell taller, which must not move
+ * its control.
+ */
+const formRows = async (
+  page: DeepReadonly<Page>,
+  tab: string,
+): Promise<
+  Readonly<{
+    mixesWrappedLabels: boolean;
+    outOfLine: readonly (readonly number[])[];
+  }>
+> => {
+  const fields = await page
+    .getByRole('tabpanel', { name: tab })
+    .evaluate((panel) => {
+      const forms = Array.from(panel.querySelectorAll(':scope .form'));
+
+      const lengthen = (field: Element | undefined): void => {
+        const mut_text = Array.from(field?.childNodes ?? []).find(
+          (node) => node instanceof Text && node.data.trim() !== '',
+        );
+
+        if (mut_text instanceof Text) {
+          mut_text.appendData(' wrap'.repeat(60));
+        }
+      };
+
+      for (const form of forms) {
+        lengthen(form.firstElementChild ?? undefined);
+
+        for (const checkbox of form.querySelectorAll(':scope > .checkbox')) {
+          lengthen(checkbox);
+        }
+      }
+
+      return forms.flatMap((form, formIndex) =>
+        Array.from(form.children, (field) => {
+          const control =
+            field.querySelector(
+              '.bp6-control-indicator, input:not([type="checkbox"]), select, output',
+            ) ?? field;
+
+          const text = Array.from(field.childNodes).find(
+            (node) => node instanceof Text && node.data.trim() !== '',
+          );
+
+          const mut_label = document.createRange();
+
+          if (text !== undefined) {
+            mut_label.selectNode(text);
+          }
+
+          const lines = Array.from(mut_label.getClientRects());
+
+          const cell = field.getBoundingClientRect();
+
+          const box = control.getBoundingClientRect();
+
+          return {
+            formIndex,
+            isCheckbox: field.classList.contains('checkbox'),
+            top: cell.top,
+            bottom: Math.round(cell.bottom),
+            wrapped:
+              lines.length > 1 &&
+              mut_label.getBoundingClientRect().height >
+                1.5 * (lines[0]?.height ?? 0),
+            middle: (box.top + box.bottom) / 2,
+          };
+        }),
+      );
+    });
+
+  // A field is stretched to its grid cell, so the fields of a row end at the
+  // same line; a checkbox is set above its cell's bottom, inside a field of the
+  // same row.
+  const rowOf = (f: DeepReadonly<(typeof fields)[number]>): string =>
+    `${f.formIndex}:${
+      f.isCheckbox
+        ? (fields.find(
+            (g) =>
+              !g.isCheckbox &&
+              g.formIndex === f.formIndex &&
+              g.top <= f.middle &&
+              f.middle <= g.bottom,
+          )?.bottom ?? f.bottom)
+        : f.bottom
+    }`;
+
+  const rows = Arr.uniq(fields.map(rowOf));
+
+  const rowFields = rows.map((row) => fields.filter((f) => rowOf(f) === row));
+
+  return {
+    mixesWrappedLabels: rowFields.some(
+      (fs) => fs.some((f) => f.wrapped) && fs.some((f) => !f.wrapped),
+    ),
+    // A 16px box and a 30px control, each set on whole pixels, can be a pixel
+    // apart in the middle.
+    outOfLine: rowFields
+      .map((fs) => fs.map((f) => f.middle))
+      .filter((middles) => Math.max(...middles) - Math.min(...middles) > 1.5),
+  };
+};

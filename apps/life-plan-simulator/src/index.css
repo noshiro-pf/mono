@@ -99,7 +99,29 @@ h2.bp6-heading {
   color: var(--muted);
 }
 
+/*
+ * A grid row is as tall as its tallest field, so a label that wraps onto a
+ * second line would push its control below its neighbors'. Each field (an
+ * output field too) is a column that keeps its label at the top of the cell
+ * and its control at the bottom, so the controls of a row line up whatever
+ * their labels' lengths. The labels' tops line up as well, which leaves a
+ * one-line label a line above its control in a row where another label wraps.
+ */
+.form > .field:not(.checkbox) {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+/*
+ * A checkbox sits at the bottom of its cell, its box beside its label's last
+ * line, where Blueprint would set it on the first. With Blueprint's 8px bottom
+ * margin on `.bp6-control` kept, the 16px box is then level with the middle of
+ * a 30px control beside it, whether or not its label wraps.
+ */
 .field.checkbox {
+  display: flex;
+  align-items: flex-end;
   align-self: end;
   color: inherit;
 }
@@ -110,10 +132,6 @@ h2.bp6-heading {
 }
 
 /* 計算で導出される値。入力欄と見分けられるように背景を変える。 */
-.field.output {
-  display: block;
-}
-
 .field.output output,
 td.derived {
   font-variant-numeric: tabular-nums;
