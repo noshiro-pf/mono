@@ -162,12 +162,12 @@ describe('prefer-non-mutating-array-method', () => {
       {
         name: 'fill with an identifier value is safe to re-evaluate',
         code: dedent`
-          declare const x: readonly number[];
+          declare const x: readonly string[];
           declare const v: string;
           const y = Array.from(x).fill(v);
         `,
         output: dedent`
-          declare const x: readonly number[];
+          declare const x: readonly string[];
           declare const v: string;
           const y = Array.from(x, () => v);
         `,
@@ -298,11 +298,23 @@ describe('prefer-non-mutating-array-method through type wrappers', () => {
           declare const xs: readonly number[];
           const y = Array.from(xs).fill(0 satisfies number);
         `,
-        output: dedent`
-          declare const xs: readonly number[];
-          const y = Array.from(xs, () => 0 satisfies number);
-        `,
-        errors: [{ messageId: 'preferArrayFromMapFunction' }],
+        errors: [
+          {
+            messageId: 'preferArrayFromMapFunctionWithElementType',
+            data: {
+              replacement: 'Array.from(xs, (): number => 0 satisfies number)',
+            },
+            suggestions: [
+              {
+                messageId: 'useArrayFromMapFunction',
+                output: dedent`
+                  declare const xs: readonly number[];
+                  const y = Array.from(xs, (): number => 0 satisfies number);
+                `,
+              },
+            ],
+          },
+        ],
       },
     ],
   });
@@ -467,20 +479,40 @@ describe('prefer-non-mutating-array-method and fill on a sparse array', () => {
         code: dedent`
           const zeros = Array.from(Array(3)).fill(0);
         `,
-        output: dedent`
-          const zeros = Array.from(Array(3), () => 0);
-        `,
-        errors: [{ messageId: 'preferArrayFromMapFunction' }],
+        errors: [
+          {
+            messageId: 'preferArrayFromMapFunctionWithInferredType',
+            data: { replacement: 'Array.from(Array(3), () => 0)' },
+            suggestions: [
+              {
+                messageId: 'useArrayFromMapFunction',
+                output: dedent`
+                  const zeros = Array.from(Array(3), () => 0);
+                `,
+              },
+            ],
+          },
+        ],
       },
       {
         name: 'new Array(n) is filled the same way',
         code: dedent`
           const zeros = Array.from(new Array(3)).fill(0);
         `,
-        output: dedent`
-          const zeros = Array.from(new Array(3), () => 0);
-        `,
-        errors: [{ messageId: 'preferArrayFromMapFunction' }],
+        errors: [
+          {
+            messageId: 'preferArrayFromMapFunctionWithInferredType',
+            data: { replacement: 'Array.from(new Array(3), () => 0)' },
+            suggestions: [
+              {
+                messageId: 'useArrayFromMapFunction',
+                output: dedent`
+                  const zeros = Array.from(new Array(3), () => 0);
+                `,
+              },
+            ],
+          },
+        ],
       },
       {
         name: 'a type wrapper around the call is kept',
@@ -517,6 +549,447 @@ describe('prefer-non-mutating-array-method and fill on a sparse array', () => {
           const y = Array.from((xs), () => 0);
         `,
         errors: [{ messageId: 'preferArrayFromMapFunction' }],
+      },
+    ],
+  });
+});
+
+// `fill` returns the array it is called on, whose element type the value has no
+// part in; the mapping function makes the element type out of the value.
+describe('prefer-non-mutating-array-method and the element type fill keeps', () => {
+  tester.run('prefer-non-mutating-array-method', preferNonMutatingArrayMethod, {
+    valid: [
+      {
+        name: 'a regular expression is one object for all elements',
+        code: dedent`
+          declare const xs: readonly RegExp[];
+          const y = Array.from(xs).fill(/a/g);
+        `,
+      },
+      {
+        name: 'a parenthesized method, whose `(` the rewrite would leave behind',
+        code: dedent`
+          declare const xs: readonly number[];
+          const y = (Array.from(xs).fill)(0);
+          const z = (Array.from(xs).sort)();
+        `,
+      },
+    ],
+    invalid: [
+      {
+        name: 'the type argument is given to the mapping function too',
+        code: dedent`
+          declare const xs: readonly unknown[];
+          const y = Array.from<number>(xs).fill(0);
+        `,
+        output: dedent`
+          declare const xs: readonly unknown[];
+          const y = Array.from<number, number>(xs, () => 0);
+        `,
+        errors: [
+          {
+            messageId: 'preferArrayFromMapFunction',
+            data: { replacement: 'Array.from<number, number>(xs, () => 0)' },
+          },
+        ],
+      },
+      {
+        name: 'a literal type argument is kept as written',
+        code: dedent`
+          type Zero = 0;
+          declare const zeros: readonly 0[];
+          const y: readonly 0[] = Array.from<Zero>(zeros).fill(0);
+        `,
+        output: dedent`
+          type Zero = 0;
+          declare const zeros: readonly 0[];
+          const y: readonly 0[] = Array.from<Zero, Zero>(zeros, () => 0);
+        `,
+        errors: [
+          {
+            messageId: 'preferArrayFromMapFunction',
+            data: { replacement: 'Array.from<Zero, Zero>(zeros, () => 0)' },
+          },
+        ],
+      },
+      {
+        name: 'a variable of the element type',
+        code: dedent`
+          type Point = Readonly<{ x: number }>;
+          declare const xs: readonly Point[];
+          declare const origin: Point;
+          const y = Array.from(xs).fill(origin);
+        `,
+        output: dedent`
+          type Point = Readonly<{ x: number }>;
+          declare const xs: readonly Point[];
+          declare const origin: Point;
+          const y = Array.from(xs, () => origin);
+        `,
+        errors: [
+          {
+            messageId: 'preferArrayFromMapFunction',
+            data: { replacement: 'Array.from(xs, () => origin)' },
+          },
+        ],
+      },
+      {
+        name: 'a union of arrays, which needs its type argument',
+        code: dedent`
+          declare const xs: readonly number[] | readonly string[];
+          const y = Array.from<number | string>(xs).fill(0);
+        `,
+        output: dedent`
+          declare const xs: readonly number[] | readonly string[];
+          const y = Array.from<number | string, number | string>(xs, () => 0);
+        `,
+        errors: [
+          {
+            messageId: 'preferArrayFromMapFunction',
+            data: {
+              replacement:
+                'Array.from<number | string, number | string>(xs, () => 0)',
+            },
+          },
+        ],
+      },
+      {
+        name: 'a place that asks for the element type',
+        code: dedent`
+          declare const xs: readonly number[];
+          const y: readonly number[] = Array.from(xs).fill(0);
+        `,
+        output: dedent`
+          declare const xs: readonly number[];
+          const y: readonly number[] = Array.from(xs, () => 0);
+        `,
+        errors: [
+          {
+            messageId: 'preferArrayFromMapFunction',
+            data: { replacement: 'Array.from(xs, () => 0)' },
+          },
+        ],
+      },
+      {
+        name: 'a place that asks for a literal, which `() => v` would return',
+        code: dedent`
+          type State = 'busy' | 'idle';
+          declare const xs: readonly string[];
+          const y = Array.from(xs).fill('none') as State[];
+        `,
+        errors: [
+          {
+            messageId: 'preferArrayFromMapFunctionWithElementType',
+            data: { replacement: "Array.from(xs, (): string => 'none')" },
+            suggestions: [
+              {
+                messageId: 'useArrayFromMapFunction',
+                output: dedent`
+                  type State = 'busy' | 'idle';
+                  declare const xs: readonly string[];
+                  const y = Array.from(xs, (): string => 'none') as State[];
+                `,
+              },
+            ],
+          },
+        ],
+      },
+      {
+        name: 'a unique symbol, which a function returns as a symbol',
+        code: dedent`
+          declare const key: unique symbol;
+          declare const xs: readonly (typeof key)[];
+          const y = Array.from(xs).fill(key);
+        `,
+        errors: [
+          {
+            messageId: 'preferArrayFromMapFunctionWithElementType',
+            data: { replacement: 'Array.from(xs, (): typeof key => key)' },
+            suggestions: [
+              {
+                messageId: 'useArrayFromMapFunction',
+                output: dedent`
+                  declare const key: unique symbol;
+                  declare const xs: readonly (typeof key)[];
+                  const y = Array.from(xs, (): typeof key => key);
+                `,
+              },
+            ],
+          },
+        ],
+      },
+      {
+        name: 'a boolean',
+        code: dedent`
+          declare const xs: readonly boolean[];
+          const y = Array.from(xs).fill(true);
+        `,
+        output: dedent`
+          declare const xs: readonly boolean[];
+          const y = Array.from(xs, () => true);
+        `,
+        errors: [
+          {
+            messageId: 'preferArrayFromMapFunction',
+            data: { replacement: 'Array.from(xs, () => true)' },
+          },
+        ],
+      },
+      {
+        name: 'undefined in a wider array',
+        code: dedent`
+          declare const xs: readonly (string | undefined)[];
+          const y = Array.from(xs).fill(undefined);
+        `,
+        errors: [
+          {
+            messageId: 'preferArrayFromMapFunctionWithElementType',
+            data: {
+              replacement:
+                'Array.from(xs, (): string | undefined => undefined)',
+            },
+            suggestions: [
+              {
+                messageId: 'useArrayFromMapFunction',
+                output: dedent`
+                  declare const xs: readonly (string | undefined)[];
+                  const y = Array.from(xs, (): string | undefined => undefined);
+                `,
+              },
+            ],
+          },
+        ],
+      },
+      {
+        name: 'a literal that widens out of the element type',
+        code: dedent`
+          declare const xs: readonly ('a' | 'b')[];
+          const y = Array.from(xs).fill('a');
+        `,
+        errors: [
+          {
+            messageId: 'preferArrayFromMapFunctionWithElementType',
+            data: { replacement: 'Array.from(xs, (): "a" | "b" => \'a\')' },
+            suggestions: [
+              {
+                messageId: 'useArrayFromMapFunction',
+                output: dedent`
+                  declare const xs: readonly ('a' | 'b')[];
+                  const y = Array.from(xs, (): "a" | "b" => 'a');
+                `,
+              },
+            ],
+          },
+        ],
+      },
+      {
+        name: 'a const that is a literal',
+        code: dedent`
+          declare const xs: readonly number[];
+          const zero = 0;
+          const y = Array.from(xs).fill(zero);
+        `,
+        errors: [
+          {
+            messageId: 'preferArrayFromMapFunctionWithElementType',
+            data: { replacement: 'Array.from(xs, (): number => zero)' },
+            suggestions: [
+              {
+                messageId: 'useArrayFromMapFunction',
+                output: dedent`
+                  declare const xs: readonly number[];
+                  const zero = 0;
+                  const y = Array.from(xs, (): number => zero);
+                `,
+              },
+            ],
+          },
+        ],
+      },
+      {
+        name: 'a variable narrowed at the call, which may be wider in a function',
+        code: dedent`
+          declare const xs: readonly (string | undefined)[];
+          declare let v: string | undefined;
+          const y = v === undefined ? [] : Array.from(xs).fill(v);
+        `,
+        errors: [
+          {
+            messageId: 'preferArrayFromMapFunctionWithElementType',
+            data: {
+              replacement: 'Array.from(xs, (): string | undefined => v)',
+            },
+            suggestions: [
+              {
+                messageId: 'useArrayFromMapFunction',
+                output: dedent`
+                  declare const xs: readonly (string | undefined)[];
+                  declare let v: string | undefined;
+                  const y = v === undefined ? [] : Array.from(xs, (): string | undefined => v);
+                `,
+              },
+            ],
+          },
+        ],
+      },
+      {
+        name: 'a narrowed variable and a type argument',
+        code: dedent`
+          declare const xs: readonly (string | undefined)[];
+          declare let v: string | undefined;
+          const y = v === undefined ? [] : Array.from<string | undefined>(xs).fill(v);
+        `,
+        errors: [
+          {
+            messageId: 'preferArrayFromMapFunction',
+            data: {
+              replacement:
+                'Array.from<string | undefined, string | undefined>(xs, () => v)',
+            },
+            suggestions: [
+              {
+                messageId: 'useArrayFromMapFunction',
+                output: dedent`
+                  declare const xs: readonly (string | undefined)[];
+                  declare let v: string | undefined;
+                  const y = v === undefined ? [] : Array.from<string | undefined, string | undefined>(xs, () => v);
+                `,
+              },
+            ],
+          },
+        ],
+      },
+      {
+        name: 'a declared type does not turn the suggestion into a fix',
+        code: dedent`
+          declare const xs: readonly 0[];
+          const y: readonly 0[] = Array.from(xs).fill(0);
+        `,
+        errors: [
+          {
+            messageId: 'preferArrayFromMapFunctionWithElementType',
+            data: { replacement: 'Array.from(xs, (): 0 => 0)' },
+            suggestions: [
+              {
+                messageId: 'useArrayFromMapFunction',
+                output: dedent`
+                  declare const xs: readonly 0[];
+                  const y: readonly 0[] = Array.from(xs, (): 0 => 0);
+                `,
+              },
+            ],
+          },
+        ],
+      },
+      {
+        name: 'a cast decides the type, not the type argument',
+        code: dedent`
+          declare const xs: readonly number[];
+          const y = (Array.from<number>(xs) as readonly (number | string)[] as (number | string)[]).fill(0);
+        `,
+        errors: [
+          {
+            messageId: 'preferArrayFromMapFunctionWithElementType',
+            data: {
+              replacement: 'Array.from<number, string | number>(xs, () => 0)',
+            },
+            suggestions: [
+              {
+                messageId: 'useArrayFromMapFunction',
+                output: dedent`
+                  declare const xs: readonly number[];
+                  const y = (Array.from<number, string | number>(xs, () => 0) as readonly (number | string)[] as (number | string)[]);
+                `,
+              },
+            ],
+          },
+        ],
+      },
+      {
+        name: 'a copy of any[], whose elements `v` gives their type',
+        code: dedent`
+          declare const anyItems: any[];
+          const y = Array.from(anyItems).fill(0);
+        `,
+        errors: [
+          {
+            messageId: 'preferArrayFromMapFunctionWithInferredType',
+            data: { replacement: 'Array.from(anyItems, () => 0)' },
+            suggestions: [
+              {
+                messageId: 'useArrayFromMapFunction',
+                output: dedent`
+                  declare const anyItems: any[];
+                  const y = Array.from(anyItems, () => 0);
+                `,
+              },
+            ],
+          },
+        ],
+      },
+      {
+        name: 'a copy of unknown[] leaves the type to where the array goes',
+        code: dedent`
+          declare const items: readonly unknown[];
+          const y: readonly 0[] = Array.from(items).fill(0);
+        `,
+        errors: [
+          {
+            messageId: 'preferArrayFromMapFunctionWithInferredType',
+            data: { replacement: 'Array.from(items, () => 0)' },
+            suggestions: [
+              {
+                messageId: 'useArrayFromMapFunction',
+                output: dedent`
+                  declare const items: readonly unknown[];
+                  const y: readonly 0[] = Array.from(items, () => 0);
+                `,
+              },
+            ],
+          },
+        ],
+      },
+      {
+        name: 'a comment beside the value, which the fix would drop',
+        code: dedent`
+          declare const xs: readonly number[];
+          const y = Array.from(xs).fill(0 /* zero */);
+        `,
+        output: null,
+        errors: [{ messageId: 'preferArrayFromMapFunction' }],
+      },
+      {
+        name: 'a comment in the type argument is kept',
+        code: dedent`
+          const y = Array.from<number /* hole */>(Array(3)).fill(0);
+        `,
+        output: dedent`
+          const y = Array.from<number, number /* hole */>(Array(3), () => 0);
+        `,
+        errors: [{ messageId: 'preferArrayFromMapFunction' }],
+      },
+      {
+        name: 'a comment beside the value, which the suggestion would drop',
+        code: dedent`
+          const y = Array.from(Array(3)).fill(0 /* zero */);
+        `,
+        errors: [{ messageId: 'preferArrayFromMapFunctionWithInferredType' }],
+      },
+      {
+        name: 'a comment the fix keeps',
+        code: dedent`
+          declare const xs: readonly number[];
+          const y = Array.from(/* all */ xs).fill(0);
+        `,
+        output: dedent`
+          declare const xs: readonly number[];
+          const y = Array.from(/* all */ xs, () => 0);
+        `,
+        errors: [
+          {
+            messageId: 'preferArrayFromMapFunction',
+          },
+        ],
       },
     ],
   });
