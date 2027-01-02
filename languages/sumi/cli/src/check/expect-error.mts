@@ -59,7 +59,7 @@ export type ExpectErrorResult = Readonly<{
   checker: readonly CheckerDiagnostic[];
   unused: readonly UnusedExpectError[];
   /**
-   * The markers naming a rule that was not evaluated (`unevaluatedRuleIds`):
+   * The markers naming a rule that was not evaluated (`isUnevaluated`):
    * neither used nor unused, since nothing ran that could answer them.
    */
   unevaluated: readonly UnusedExpectError[];
@@ -110,16 +110,17 @@ type Entry = Readonly<
  * alternative — suppressing whatever happens to be there — is what makes a
  * blanket `disable` comment outlive its reason.
  *
- * A marker naming one of `unevaluatedRuleIds` — the rules of an engine that
- * failed to run — is set apart in `unevaluated` instead: nothing ran that could
- * answer it, so calling it unused would be a claim about a check never made, and
- * deleting it would bring the violation back once the engine runs again.
+ * A marker nothing answered whose rule `isUnevaluated` holds for — a rule of an
+ * engine that failed, or that may have left it out in the file — is set apart in
+ * `unevaluated` instead: nothing ran that could answer it, so calling it unused
+ * would be a claim about a check never made, and deleting it would bring the
+ * violation back once the engine runs again.
  */
 export const applyExpectErrors = (
   files: readonly string[],
   lintDiagnostics: readonly OxlintDiagnostic[],
   checkerDiagnostics: readonly CheckerDiagnostic[],
-  unevaluatedRuleIds: ReadonlySet<string> = new Set<string>(),
+  isUnevaluated: (ruleId: string, file: string) => boolean = () => false,
 ): ExpectErrorResult => {
   const entries: readonly Entry[] = [
     ...lintDiagnostics.map((diagnostic): Entry => ({
@@ -199,7 +200,7 @@ export const applyExpectErrors = (
           fileScoped: marker.fileScoped,
         } as const;
 
-        if (unevaluatedRuleIds.has(marker.ruleId)) {
+        if (isUnevaluated(marker.ruleId, file)) {
           mut_unevaluated.push(unanswered);
         } else {
           mut_unused.push(unanswered);

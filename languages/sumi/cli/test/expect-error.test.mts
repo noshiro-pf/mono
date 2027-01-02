@@ -307,7 +307,7 @@ describe(applyExpectErrors, () => {
           [file],
           [],
           [],
-          new Set<string>(['null/no-null-propagation']),
+          (ruleId) => ruleId === 'null/no-null-propagation',
         );
 
         assert.deepStrictEqual(

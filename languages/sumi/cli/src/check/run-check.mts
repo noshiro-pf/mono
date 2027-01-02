@@ -1,5 +1,14 @@
-import { allRules, runRules, type CheckerDiagnostic } from '@sumi-lang/checker';
-import { runOxlint, type OxlintDiagnostic } from '@sumi-lang/oxlint-config';
+import {
+  allRules,
+  implementedRuleIds as checkerRuleIds,
+  runRules,
+  type CheckerDiagnostic,
+} from '@sumi-lang/checker';
+import {
+  implementedRuleIds as oxlintRuleIds,
+  runOxlint,
+  type OxlintDiagnostic,
+} from '@sumi-lang/oxlint-config';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { Result } from 'ts-data-forge';
@@ -24,9 +33,9 @@ import {
  *   entries. Nothing else ran — a check under overridden options is not the
  *   language's check (D-7 / D-40).
  * - `checked`: the type check, the oxlint preset and the type-aware checker
- *   ran; `ok` is whether the type check ran to completion and all three were
- *   clean, every `@sumi-expect-error` was well-formed and answered, and no
- *   `oxlint-disable*` silenced a Sumi rule.
+ *   ran; `ok` is whether all three ran to completion and were clean, every
+ *   `@sumi-expect-error` was well-formed and answered, and no `oxlint-disable*`
+ *   silenced a Sumi rule.
  */
 export type CheckResult = Readonly<
   | {
@@ -61,8 +70,9 @@ export type CheckResult = Readonly<
        */
       unusedExpectErrors: readonly UnusedExpectError[];
       /**
-       * The markers naming a checker rule when the checker failed: not
-       * evaluated, so neither used nor unused.
+       * The markers naming a rule of an engine (oxlint, the checker) that
+       * failed, or that may have left rules out in the file: not evaluated, so
+       * neither used nor unused.
        */
       unevaluatedExpectErrors: readonly UnusedExpectError[];
 
@@ -87,8 +97,11 @@ export type CheckResult = Readonly<
  */
 export const runCheck = async (
   project: string,
-  /** The compiler script of the type check; replaced only by tests. */
-  compilerPath?: string,
+  /** The scripts of the compiler and oxlint; replaced only by tests. */
+  {
+    compilerPath,
+    oxlintPath,
+  }: Readonly<{ compilerPath?: string; oxlintPath?: string }> = {},
 ): Promise<Result<CheckResult, string>> => {
   const tsconfigPath = resolveTsconfigPath(project);
 
@@ -117,7 +130,7 @@ export const runCheck = async (
   const lintResult =
     config.value.files.length === 0
       ? ({ diagnostics: [], stderr: '', failure: undefined } as const)
-      : await runOxlint(config.value.files);
+      : await runOxlint(config.value.files, oxlintPath);
 
   // The checker opens the same tsconfig, so it sees the same program the type
   // check just ran on; `files` is passed only to keep the two from disagreeing
@@ -141,15 +154,18 @@ export const runCheck = async (
   // one engine at a time would report every marker the other engine answered as
   // unused.
   //
-  // When the checker failed, its rules were not evaluated: a marker naming one
-  // is set apart instead of reported as unused.
+  // When an engine failed, its rules were not evaluated: a marker naming one is
+  // set apart instead of reported as unused. So is one naming an oxlint rule in
+  // a file whose lint may be partial. An ID neither engine implements is unused.
   const expectErrors = applyExpectErrors(
     config.value.files,
     lintResult.diagnostics,
     checkerDiagnostics,
-    Result.isOk(checkerResult)
-      ? new Set<string>()
-      : new Set<string>(allRules.map((rule) => rule.ruleId)),
+    (ruleId, file) =>
+      (checkerRuleIds.has(ruleId) && Result.isErr(checkerResult)) ||
+      (oxlintRuleIds.has(ruleId) &&
+        (lintResult.failure !== undefined ||
+          mayBePartlyLinted(lintResult.diagnostics, file))),
   );
 
   return Result.ok({
@@ -162,6 +178,7 @@ export const runCheck = async (
       expectErrors.lint.length === 0 &&
       expectErrors.checker.length === 0 &&
       expectErrors.unused.length === 0 &&
+      expectErrors.unevaluated.length === 0 &&
       expectErrors.invalid.length === 0 &&
       expectErrors.silencingDirectives.length === 0 &&
       Result.isOk(checkerResult),
@@ -182,6 +199,25 @@ export const runCheck = async (
     silencingDirectives: expectErrors.silencingDirectives,
   });
 };
+
+/**
+ * Whether oxlint may have left rules out in `file`. It runs none of its own on
+ * a file with a syntax error, which it reports with no code or as `TS(<n>)`; a
+ * plugin rule that throws has no code either; a file it cannot open is named in
+ * the message alone; and a tsconfig it refuses, named in place of the files
+ * under it, leaves out the type-aware rules.
+ */
+const mayBePartlyLinted = (
+  diagnostics: readonly OxlintDiagnostic[],
+  file: string,
+): boolean =>
+  diagnostics.some(
+    ({ code, filename, message }) =>
+      code === 'typescript(tsconfig-error)' ||
+      (filename === ''
+        ? message.includes(file)
+        : filename === file && (code === '' || code.startsWith('TS('))),
+  );
 
 const resolveTsconfigPath = (project: string): Result<string, string> => {
   const absolute = path.resolve(project);

@@ -87,7 +87,7 @@ describe(runCheck, () => {
     // eslint-disable-next-line security/detect-non-literal-fs-filename
     fs.writeFileSync(compilerPath, 'process.exit(2);\n');
 
-    const result = await runCheck(dir, compilerPath);
+    const result = await runCheck(dir, { compilerPath });
 
     assert.isTrue(Result.isOk(result));
 
@@ -102,6 +102,193 @@ describe(runCheck, () => {
     assert.strictEqual(
       result.value.typeCheck.failure,
       'the native compiler exited with status 2 and reported no diagnostic',
+    );
+  });
+
+  test('a marker no engine could answer, as oxlint failed, is not unused', async () => {
+    const dir = makeProject({
+      'a.mts': dedent`
+        // @sumi-expect-error banned-syntax/no-var
+        export var x = 1;
+      `,
+      'b.mts': dedent`
+        // @sumi-expect-error null/no-null-propagation
+        export const y = 1;
+      `,
+      'c.mts': dedent`
+        // @sumi-expect-error banned-syntax/no-vars
+        export const z = 1;
+      `,
+    });
+
+    const oxlintPath = path.join(dir, 'killed-oxlint.mjs');
+
+    // eslint-disable-next-line security/detect-non-literal-fs-filename
+    fs.writeFileSync(
+      oxlintPath,
+      dedent`
+        process.kill(process.pid, 'SIGKILL');
+        setInterval(() => {}, 1000);
+      `,
+    );
+
+    const result = await runCheck(dir, { oxlintPath });
+
+    assert.isTrue(Result.isOk(result));
+
+    assert.strictEqual(result.value.kind, 'checked');
+
+    if (result.value.kind !== 'checked') {
+      return;
+    }
+
+    assert.isFalse(result.value.ok);
+
+    assert.strictEqual(
+      result.value.lint.failure,
+      'oxlint was killed by SIGKILL',
+    );
+
+    assert.deepStrictEqual(
+      result.value.unevaluatedExpectErrors.map((m) => m.ruleId),
+      ['banned-syntax/no-var'],
+    );
+
+    // The checker did run, and did not report the one; nothing implements the
+    // other, a misspelled ID.
+    assert.deepStrictEqual(
+      result.value.unusedExpectErrors
+        .map((m) => m.ruleId)
+        .toSorted((x, y) => x.localeCompare(y)),
+      ['banned-syntax/no-vars', 'null/no-null-propagation'],
+    );
+  });
+
+  test.each([
+    ['a syntax error with no code', 'export const y = ;'],
+    ['a syntax error with a code', 'export const id = <T>(a: T): T => a;'],
+    ['a byte that is not UTF-8', Buffer.from([0x2f, 0x2f, 0xff])],
+  ] as const)(
+    'a marker in a file oxlint did not lint is not unused (%s)',
+    async (_, lastLine) => {
+      const dir = makeProject({
+        'b.mts': dedent`
+          // @sumi-expect-error banned-syntax/no-bitwise
+          export const z = 1;
+        `,
+      });
+
+      const file = path.join(dir, 'a.mts');
+
+      // eslint-disable-next-line security/detect-non-literal-fs-filename
+      fs.writeFileSync(
+        file,
+        dedent`
+          // @sumi-expect-error banned-syntax/no-var
+          export var x = 1;
+        `,
+      );
+
+      // eslint-disable-next-line security/detect-non-literal-fs-filename
+      fs.appendFileSync(file, '\n');
+
+      // eslint-disable-next-line security/detect-non-literal-fs-filename
+      fs.appendFileSync(file, lastLine);
+
+      const result = await runCheck(dir);
+
+      assert.isTrue(Result.isOk(result));
+
+      assert.strictEqual(result.value.kind, 'checked');
+
+      if (result.value.kind !== 'checked') {
+        return;
+      }
+
+      assert.isFalse(result.value.ok);
+
+      assert.isUndefined(result.value.lint.failure);
+
+      assert.deepStrictEqual(
+        result.value.unevaluatedExpectErrors.map((m) => m.ruleId),
+        ['banned-syntax/no-var'],
+      );
+
+      assert.deepStrictEqual(
+        result.value.unusedExpectErrors.map((m) => m.ruleId),
+        ['banned-syntax/no-bitwise'],
+      );
+    },
+  );
+
+  test('a file linted in part does not pass, its syntax error answered', async () => {
+    const dir = makeProject({
+      'a.mts': dedent`
+        // @ts-expect-error TS7060
+        // @sumi-expect-error compiler/7060
+        export const id = <T>(a: T): T => a;
+        // @sumi-expect-error banned-syntax/no-var
+        export var x = 1;
+      `,
+    });
+
+    const result = await runCheck(dir);
+
+    assert.isTrue(Result.isOk(result));
+
+    assert.strictEqual(result.value.kind, 'checked');
+
+    if (result.value.kind !== 'checked') {
+      return;
+    }
+
+    assert.deepStrictEqual(result.value.typeCheck.diagnostics, []);
+
+    assert.deepStrictEqual(result.value.lint.diagnostics, []);
+
+    assert.lengthOf(result.value.unevaluatedExpectErrors, 1);
+
+    assert.isFalse(result.value.ok);
+  });
+
+  test('a marker of a type-aware rule is not unused where oxlint refuses the tsconfig', async () => {
+    const dir = makeProject({
+      'a.mts': dedent`
+        declare const u: unknown;
+        // @sumi-expect-error banned-syntax/no-unsafe-type-assertion
+        export const s = u as string;
+      `,
+    });
+
+    const checked = path.join(dir, 'tsconfig.check.json');
+
+    // eslint-disable-next-line security/detect-non-literal-fs-filename
+    fs.renameSync(path.join(dir, 'tsconfig.json'), checked);
+
+    // The one oxlint finds by itself, which its type-aware half refuses.
+    // eslint-disable-next-line security/detect-non-literal-fs-filename
+    fs.writeFileSync(
+      path.join(dir, 'tsconfig.json'),
+      JSON.stringify({ compilerOptions: { baseUrl: '.' } }),
+    );
+
+    const result = await runCheck(checked);
+
+    assert.isTrue(Result.isOk(result));
+
+    assert.strictEqual(result.value.kind, 'checked');
+
+    if (result.value.kind !== 'checked') {
+      return;
+    }
+
+    assert.isFalse(result.value.ok);
+
+    assert.deepStrictEqual(result.value.unusedExpectErrors, []);
+
+    assert.deepStrictEqual(
+      result.value.unevaluatedExpectErrors.map((m) => m.ruleId),
+      ['banned-syntax/no-unsafe-type-assertion'],
     );
   });
 
