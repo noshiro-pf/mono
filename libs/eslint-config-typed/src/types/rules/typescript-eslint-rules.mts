@@ -10,7 +10,7 @@ type SpreadOptionsIfIsArray<
 
 /**
  * @description Require that function overload signatures be consecutive
- * @link https://typescript-eslint.io/rules/adjacent-overload-signatures
+ * @link https://typescript-eslint.io/rules/adjacent-overload-signatures/
  *
  *  ```md
  *  | key         | value      |
@@ -23,12 +23,38 @@ type SpreadOptionsIfIsArray<
  * @internal Reached by indexing the rules record by the rule's name.
  */
 namespace AdjacentOverloadSignatures {
-  export type RuleEntry = Linter.StringSeverity;
+  /**
+   * ### schema
+   *
+   * ```json
+   * [
+   *   {
+   *     "type": "object",
+   *     "additionalProperties": false,
+   *     "properties": {
+   *       "ignoreAccessors": {
+   *         "type": "boolean",
+   *         "description": "Whether to ignore getters and setters, which cannot be overloaded."
+   *       }
+   *     }
+   *   }
+   * ]
+   * ```
+   */
+  export type Options = Readonly<{
+    /**
+     * Whether to ignore getters and setters, which cannot be overloaded.
+     */
+    ignoreAccessors?: boolean;
+  }>;
+
+  export type RuleEntry =
+    'off' | Linter.Severity | readonly [Linter.StringSeverity, Options];
 }
 
 /**
  * @description Require consistently using either `T[]` or `Array<T>` for arrays
- * @link https://typescript-eslint.io/rules/array-type
+ * @link https://typescript-eslint.io/rules/array-type/
  *
  *  ```md
  *  | key         | value      |
@@ -91,7 +117,7 @@ namespace ArrayType {
 
 /**
  * @description Disallow awaiting a value that is not a Thenable
- * @link https://typescript-eslint.io/rules/await-thenable
+ * @link https://typescript-eslint.io/rules/await-thenable/
  *
  *  ```md
  *  | key                  | value       |
@@ -137,7 +163,7 @@ namespace AwaitThenable {
 
 /**
  * @description Disallow `@ts-<directive>` comments or require descriptions after directives
- * @link https://typescript-eslint.io/rules/ban-ts-comment
+ * @link https://typescript-eslint.io/rules/ban-ts-comment/
  *
  *  ```md
  *  | key            | value   |
@@ -258,7 +284,7 @@ namespace BanTsComment {
 
 /**
  * @description Disallow `// tslint:<rule-flag>` comments
- * @link https://typescript-eslint.io/rules/ban-tslint-comment
+ * @link https://typescript-eslint.io/rules/ban-tslint-comment/
  *
  *  ```md
  *  | key         | value      |
@@ -277,7 +303,7 @@ namespace BanTslintComment {
 
 /**
  * @description Enforce that literals on classes are exposed in a consistent style
- * @link https://typescript-eslint.io/rules/class-literal-property-style
+ * @link https://typescript-eslint.io/rules/class-literal-property-style/
  *
  *  ```md
  *  | key            | value     |
@@ -317,7 +343,7 @@ namespace ClassLiteralPropertyStyle {
 
 /**
  * @description Enforce that class methods utilize `this`
- * @link https://typescript-eslint.io/rules/class-methods-use-this
+ * @link https://typescript-eslint.io/rules/class-methods-use-this/
  *
  *  ```md
  *  | key                  | value      |
@@ -400,7 +426,7 @@ namespace ClassMethodsUseThis {
 
 /**
  * @description Enforce specifying generic type arguments on type annotation or constructor name of a constructor call
- * @link https://typescript-eslint.io/rules/consistent-generic-constructors
+ * @link https://typescript-eslint.io/rules/consistent-generic-constructors/
  *
  *  ```md
  *  | key         | value      |
@@ -440,7 +466,7 @@ namespace ConsistentGenericConstructors {
 
 /**
  * @description Require or disallow the `Record` type
- * @link https://typescript-eslint.io/rules/consistent-indexed-object-style
+ * @link https://typescript-eslint.io/rules/consistent-indexed-object-style/
  *
  *  ```md
  *  | key            | value      |
@@ -481,7 +507,7 @@ namespace ConsistentIndexedObjectStyle {
 
 /**
  * @description Require `return` statements to either always or never specify values
- * @link https://typescript-eslint.io/rules/consistent-return
+ * @link https://typescript-eslint.io/rules/consistent-return/
  *
  *  ```md
  *  | key                  | value      |
@@ -521,7 +547,7 @@ namespace ConsistentReturn {
 
 /**
  * @description Enforce consistent usage of type assertions
- * @link https://typescript-eslint.io/rules/consistent-type-assertions
+ * @link https://typescript-eslint.io/rules/consistent-type-assertions/
  *
  *  ```md
  *  | key            | value      |
@@ -625,7 +651,7 @@ namespace ConsistentTypeAssertions {
 
 /**
  * @description Enforce type definitions to consistently use either `interface` or `type`
- * @link https://typescript-eslint.io/rules/consistent-type-definitions
+ * @link https://typescript-eslint.io/rules/consistent-type-definitions/
  *
  *  ```md
  *  | key         | value      |
@@ -665,7 +691,7 @@ namespace ConsistentTypeDefinitions {
 
 /**
  * @description Enforce consistent usage of type exports
- * @link https://typescript-eslint.io/rules/consistent-type-exports
+ * @link https://typescript-eslint.io/rules/consistent-type-exports/
  *
  *  ```md
  *  | key                  | value      |
@@ -710,7 +736,7 @@ namespace ConsistentTypeExports {
 
 /**
  * @description Enforce consistent usage of type imports
- * @link https://typescript-eslint.io/rules/consistent-type-imports
+ * @link https://typescript-eslint.io/rules/consistent-type-imports/
  *
  *  ```md
  *  | key        | value      |
@@ -778,7 +804,7 @@ namespace ConsistentTypeImports {
 
 /**
  * @description Enforce default parameters to be last
- * @link https://typescript-eslint.io/rules/default-param-last
+ * @link https://typescript-eslint.io/rules/default-param-last/
  *
  *  ```md
  *  | key        | value      |
@@ -795,7 +821,7 @@ namespace DefaultParamLast {
 
 /**
  * @description Enforce dot notation whenever possible
- * @link https://typescript-eslint.io/rules/dot-notation
+ * @link https://typescript-eslint.io/rules/dot-notation/
  *
  *  ```md
  *  | key                  | value      |
@@ -873,7 +899,7 @@ namespace DotNotation {
 
 /**
  * @description Require explicit return types on functions and class methods
- * @link https://typescript-eslint.io/rules/explicit-function-return-type
+ * @link https://typescript-eslint.io/rules/explicit-function-return-type/
  *
  *  ```md
  *  | key        | value   |
@@ -975,7 +1001,7 @@ namespace ExplicitFunctionReturnType {
 
 /**
  * @description Require explicit accessibility modifiers on class properties and methods
- * @link https://typescript-eslint.io/rules/explicit-member-accessibility
+ * @link https://typescript-eslint.io/rules/explicit-member-accessibility/
  *
  *  ```md
  *  | key            | value   |
@@ -1110,7 +1136,7 @@ namespace ExplicitMemberAccessibility {
 
 /**
  * @description Require explicit return and argument types on exported functions' and classes' public class methods
- * @link https://typescript-eslint.io/rules/explicit-module-boundary-types
+ * @link https://typescript-eslint.io/rules/explicit-module-boundary-types/
  *
  *  ```md
  *  | key        | value   |
@@ -1198,7 +1224,7 @@ namespace ExplicitModuleBoundaryTypes {
 
 /**
  * @description Require or disallow initialization in variable declarations
- * @link https://typescript-eslint.io/rules/init-declarations
+ * @link https://typescript-eslint.io/rules/init-declarations/
  *
  *  ```md
  *  | key        | value      |
@@ -1274,7 +1300,7 @@ namespace InitDeclarations {
 
 /**
  * @description Enforce a maximum number of parameters in function definitions
- * @link https://typescript-eslint.io/rules/max-params
+ * @link https://typescript-eslint.io/rules/max-params/
  *
  *  ```md
  *  | key        | value      |
@@ -1335,7 +1361,7 @@ namespace MaxParams {
 
 /**
  * @description Require a consistent member declaration order
- * @link https://typescript-eslint.io/rules/member-ordering
+ * @link https://typescript-eslint.io/rules/member-ordering/
  *
  *  ```md
  *  | key        | value      |
@@ -1933,7 +1959,7 @@ namespace MemberOrdering {
 
 /**
  * @description Enforce using a particular method signature syntax
- * @link https://typescript-eslint.io/rules/method-signature-style
+ * @link https://typescript-eslint.io/rules/method-signature-style/
  *
  *  ```md
  *  | key            | value      |
@@ -1973,7 +1999,7 @@ namespace MethodSignatureStyle {
 
 /**
  * @description Enforce naming conventions for everything across a codebase
- * @link https://typescript-eslint.io/rules/naming-convention
+ * @link https://typescript-eslint.io/rules/naming-convention/
  *
  *  ```md
  *  | key                  | value      |
@@ -4409,7 +4435,7 @@ namespace NamingConvention {
 
 /**
  * @description Disallow generic `Array` constructors
- * @link https://typescript-eslint.io/rules/no-array-constructor
+ * @link https://typescript-eslint.io/rules/no-array-constructor/
  *
  *  ```md
  *  | key         | value       |
@@ -4428,7 +4454,7 @@ namespace NoArrayConstructor {
 
 /**
  * @description Disallow using the `delete` operator on array values
- * @link https://typescript-eslint.io/rules/no-array-delete
+ * @link https://typescript-eslint.io/rules/no-array-delete/
  *
  *  ```md
  *  | key                  | value       |
@@ -4448,7 +4474,7 @@ namespace NoArrayDelete {
 
 /**
  * @description Require `.toString()` and `.toLocaleString()` to only be called on objects which provide useful information when stringified
- * @link https://typescript-eslint.io/rules/no-base-to-string
+ * @link https://typescript-eslint.io/rules/no-base-to-string/
  *
  *  ```md
  *  | key                  | value       |
@@ -4504,7 +4530,7 @@ namespace NoBaseToString {
 
 /**
  * @description Disallow non-null assertion in locations that may be confusing
- * @link https://typescript-eslint.io/rules/no-confusing-non-null-assertion
+ * @link https://typescript-eslint.io/rules/no-confusing-non-null-assertion/
  *
  *  ```md
  *  | key            | value     |
@@ -4523,7 +4549,7 @@ namespace NoConfusingNonNullAssertion {
 
 /**
  * @description Require expressions of type void to appear in statement position
- * @link https://typescript-eslint.io/rules/no-confusing-void-expression
+ * @link https://typescript-eslint.io/rules/no-confusing-void-expression/
  *
  *  ```md
  *  | key                  | value   |
@@ -4586,7 +4612,7 @@ namespace NoConfusingVoidExpression {
 
 /**
  * @description Disallow using code marked as `@deprecated`
- * @link https://typescript-eslint.io/rules/no-deprecated
+ * @link https://typescript-eslint.io/rules/no-deprecated/
  *
  *  ```md
  *  | key                  | value   |
@@ -4756,7 +4782,7 @@ namespace NoDeprecated {
 
 /**
  * @description Disallow duplicate class members
- * @link https://typescript-eslint.io/rules/no-dupe-class-members
+ * @link https://typescript-eslint.io/rules/no-dupe-class-members/
  *
  *  ```md
  *  | key        | value   |
@@ -4773,7 +4799,7 @@ namespace NoDupeClassMembers {
 
 /**
  * @description Disallow duplicate enum member values
- * @link https://typescript-eslint.io/rules/no-duplicate-enum-values
+ * @link https://typescript-eslint.io/rules/no-duplicate-enum-values/
  *
  *  ```md
  *  | key            | value       |
@@ -4792,7 +4818,7 @@ namespace NoDuplicateEnumValues {
 
 /**
  * @description Disallow duplicate constituents of union or intersection types
- * @link https://typescript-eslint.io/rules/no-duplicate-type-constituents
+ * @link https://typescript-eslint.io/rules/no-duplicate-type-constituents/
  *
  *  ```md
  *  | key                  | value       |
@@ -4846,7 +4872,7 @@ namespace NoDuplicateTypeConstituents {
 
 /**
  * @description Disallow using the `delete` operator on computed key expressions
- * @link https://typescript-eslint.io/rules/no-dynamic-delete
+ * @link https://typescript-eslint.io/rules/no-dynamic-delete/
  *
  *  ```md
  *  | key         | value      |
@@ -4864,7 +4890,7 @@ namespace NoDynamicDelete {
 
 /**
  * @description Disallow empty functions
- * @link https://typescript-eslint.io/rules/no-empty-function
+ * @link https://typescript-eslint.io/rules/no-empty-function/
  *
  *  ```md
  *  | key            | value      |
@@ -4944,7 +4970,7 @@ namespace NoEmptyFunction {
 
 /**
  * @description Disallow the declaration of empty interfaces
- * @link https://typescript-eslint.io/rules/no-empty-interface
+ * @link https://typescript-eslint.io/rules/no-empty-interface/
  *
  *  ```md
  *  | key            | value      |
@@ -4981,7 +5007,7 @@ namespace NoEmptyInterface {
 
 /**
  * @description Disallow accidentally using the "empty object" type
- * @link https://typescript-eslint.io/rules/no-empty-object-type
+ * @link https://typescript-eslint.io/rules/no-empty-object-type/
  *
  *  ```md
  *  | key            | value       |
@@ -5051,7 +5077,7 @@ namespace NoEmptyObjectType {
 
 /**
  * @description Disallow the `any` type
- * @link https://typescript-eslint.io/rules/no-explicit-any
+ * @link https://typescript-eslint.io/rules/no-explicit-any/
  *
  *  ```md
  *  | key            | value       |
@@ -5105,7 +5131,7 @@ namespace NoExplicitAny {
 
 /**
  * @description Disallow extra non-null assertions
- * @link https://typescript-eslint.io/rules/no-extra-non-null-assertion
+ * @link https://typescript-eslint.io/rules/no-extra-non-null-assertion/
  *
  *  ```md
  *  | key         | value       |
@@ -5124,7 +5150,7 @@ namespace NoExtraNonNullAssertion {
 
 /**
  * @description Disallow classes used as namespaces
- * @link https://typescript-eslint.io/rules/no-extraneous-class
+ * @link https://typescript-eslint.io/rules/no-extraneous-class/
  *
  *  ```md
  *  | key         | value      |
@@ -5192,7 +5218,7 @@ namespace NoExtraneousClass {
 
 /**
  * @description Require Promise-like statements to be handled appropriately
- * @link https://typescript-eslint.io/rules/no-floating-promises
+ * @link https://typescript-eslint.io/rules/no-floating-promises/
  *
  *  ```md
  *  | key                  | value       |
@@ -5520,7 +5546,7 @@ namespace NoFloatingPromises {
 
 /**
  * @description Disallow iterating over an array with a for-in loop
- * @link https://typescript-eslint.io/rules/no-for-in-array
+ * @link https://typescript-eslint.io/rules/no-for-in-array/
  *
  *  ```md
  *  | key                  | value       |
@@ -5539,7 +5565,7 @@ namespace NoForInArray {
 
 /**
  * @description Disallow type operations that resolve to the "empty object" type
- * @link https://typescript-eslint.io/rules/no-generated-empty-object-type
+ * @link https://typescript-eslint.io/rules/no-generated-empty-object-type/
  *
  *  ```md
  *  | key                  | value   |
@@ -5558,7 +5584,7 @@ namespace NoGeneratedEmptyObjectType {
 
 /**
  * @description Disallow the use of `eval()`-like functions
- * @link https://typescript-eslint.io/rules/no-implied-eval
+ * @link https://typescript-eslint.io/rules/no-implied-eval/
  *
  *  ```md
  *  | key                  | value       |
@@ -5577,7 +5603,7 @@ namespace NoImpliedEval {
 
 /**
  * @description Enforce the use of top-level import type qualifier when an import only has specifiers with inline type qualifiers
- * @link https://typescript-eslint.io/rules/no-import-type-side-effects
+ * @link https://typescript-eslint.io/rules/no-import-type-side-effects/
  *
  *  ```md
  *  | key        | value   |
@@ -5595,7 +5621,7 @@ namespace NoImportTypeSideEffects {
 
 /**
  * @description Disallow explicit type declarations for variables or parameters initialized to a number, string, or boolean
- * @link https://typescript-eslint.io/rules/no-inferrable-types
+ * @link https://typescript-eslint.io/rules/no-inferrable-types/
  *
  *  ```md
  *  | key         | value      |
@@ -5648,7 +5674,7 @@ namespace NoInferrableTypes {
 
 /**
  * @description Disallow `this` keywords outside of classes or class-like objects
- * @link https://typescript-eslint.io/rules/no-invalid-this
+ * @link https://typescript-eslint.io/rules/no-invalid-this/
  *
  *  ```md
  *  | key        | value      |
@@ -5687,7 +5713,7 @@ namespace NoInvalidThis {
 
 /**
  * @description Disallow `void` type outside of generic or return types
- * @link https://typescript-eslint.io/rules/no-invalid-void-type
+ * @link https://typescript-eslint.io/rules/no-invalid-void-type/
  *
  *  ```md
  *  | key         | value   |
@@ -5752,7 +5778,7 @@ namespace NoInvalidVoidType {
 
 /**
  * @description Disallow function declarations that contain unsafe references inside loop statements
- * @link https://typescript-eslint.io/rules/no-loop-func
+ * @link https://typescript-eslint.io/rules/no-loop-func/
  *
  *  ```md
  *  | key        | value      |
@@ -5769,7 +5795,7 @@ namespace NoLoopFunc {
 
 /**
  * @description Disallow literal numbers that lose precision
- * @link https://typescript-eslint.io/rules/no-loss-of-precision
+ * @link https://typescript-eslint.io/rules/no-loss-of-precision/
  *
  *  ```md
  *  | key        | value   |
@@ -5786,7 +5812,7 @@ namespace NoLossOfPrecision {
 
 /**
  * @description Disallow magic numbers
- * @link https://typescript-eslint.io/rules/no-magic-numbers
+ * @link https://typescript-eslint.io/rules/no-magic-numbers/
  *
  *  ```md
  *  | key        | value      |
@@ -5889,7 +5915,7 @@ namespace NoMagicNumbers {
 
 /**
  * @description Disallow the `void` operator except when used to discard a value
- * @link https://typescript-eslint.io/rules/no-meaningless-void-operator
+ * @link https://typescript-eslint.io/rules/no-meaningless-void-operator/
  *
  *  ```md
  *  | key                  | value      |
@@ -5936,7 +5962,7 @@ namespace NoMeaninglessVoidOperator {
 
 /**
  * @description Enforce valid definition of `new` and `constructor`
- * @link https://typescript-eslint.io/rules/no-misused-new
+ * @link https://typescript-eslint.io/rules/no-misused-new/
  *
  *  ```md
  *  | key         | value       |
@@ -5954,7 +5980,7 @@ namespace NoMisusedNew {
 
 /**
  * @description Disallow Promises in places not designed to handle them
- * @link https://typescript-eslint.io/rules/no-misused-promises
+ * @link https://typescript-eslint.io/rules/no-misused-promises/
  *
  *  ```md
  *  | key                  | value       |
@@ -6106,7 +6132,7 @@ namespace NoMisusedPromises {
 
 /**
  * @description Disallow using the spread operator when it might cause unexpected behavior
- * @link https://typescript-eslint.io/rules/no-misused-spread
+ * @link https://typescript-eslint.io/rules/no-misused-spread/
  *
  *  ```md
  *  | key                  | value   |
@@ -6277,7 +6303,7 @@ namespace NoMisusedSpread {
 
 /**
  * @description Disallow enums from having both number and string members
- * @link https://typescript-eslint.io/rules/no-mixed-enums
+ * @link https://typescript-eslint.io/rules/no-mixed-enums/
  *
  *  ```md
  *  | key                  | value   |
@@ -6296,7 +6322,7 @@ namespace NoMixedEnums {
 
 /**
  * @description Disallow TypeScript namespaces
- * @link https://typescript-eslint.io/rules/no-namespace
+ * @link https://typescript-eslint.io/rules/no-namespace/
  *
  *  ```md
  *  | key         | value       |
@@ -6348,7 +6374,7 @@ namespace NoNamespace {
 
 /**
  * @description Disallow non-null assertions in the left operand of a nullish coalescing operator
- * @link https://typescript-eslint.io/rules/no-non-null-asserted-nullish-coalescing
+ * @link https://typescript-eslint.io/rules/no-non-null-asserted-nullish-coalescing/
  *
  *  ```md
  *  | key            | value   |
@@ -6367,7 +6393,7 @@ namespace NoNonNullAssertedNullishCoalescing {
 
 /**
  * @description Disallow non-null assertions after an optional chain expression
- * @link https://typescript-eslint.io/rules/no-non-null-asserted-optional-chain
+ * @link https://typescript-eslint.io/rules/no-non-null-asserted-optional-chain/
  *
  *  ```md
  *  | key            | value       |
@@ -6386,7 +6412,7 @@ namespace NoNonNullAssertedOptionalChain {
 
 /**
  * @description Disallow non-null assertions using the `!` postfix operator
- * @link https://typescript-eslint.io/rules/no-non-null-assertion
+ * @link https://typescript-eslint.io/rules/no-non-null-assertion/
  *
  *  ```md
  *  | key            | value   |
@@ -6405,7 +6431,7 @@ namespace NoNonNullAssertion {
 
 /**
  * @description Disallow variable redeclaration
- * @link https://typescript-eslint.io/rules/no-redeclare
+ * @link https://typescript-eslint.io/rules/no-redeclare/
  *
  *  ```md
  *  | key        | value      |
@@ -6456,7 +6482,7 @@ namespace NoRedeclare {
 
 /**
  * @description Disallow members of unions and intersections that do nothing or override type information
- * @link https://typescript-eslint.io/rules/no-redundant-type-constituents
+ * @link https://typescript-eslint.io/rules/no-redundant-type-constituents/
  *
  *  ```md
  *  | key                  | value       |
@@ -6475,7 +6501,7 @@ namespace NoRedundantTypeConstituents {
 
 /**
  * @description Disallow invocation of `require()`
- * @link https://typescript-eslint.io/rules/no-require-imports
+ * @link https://typescript-eslint.io/rules/no-require-imports/
  *
  *  ```md
  *  | key         | value       |
@@ -6530,7 +6556,7 @@ namespace NoRequireImports {
 
 /**
  * @description Disallow specified modules when loaded by `import`
- * @link https://typescript-eslint.io/rules/no-restricted-imports
+ * @link https://typescript-eslint.io/rules/no-restricted-imports/
  *
  *  ```md
  *  | key        | value      |
@@ -6723,7 +6749,7 @@ namespace NoRestrictedImports {
 
 /**
  * @description Disallow certain types
- * @link https://typescript-eslint.io/rules/no-restricted-types
+ * @link https://typescript-eslint.io/rules/no-restricted-types/
  *
  *  ```md
  *  | key            | value      |
@@ -6828,7 +6854,7 @@ namespace NoRestrictedTypes {
 
 /**
  * @description Disallow variable declarations from shadowing variables declared in the outer scope
- * @link https://typescript-eslint.io/rules/no-shadow
+ * @link https://typescript-eslint.io/rules/no-shadow/
  *
  *  ```md
  *  | key        | value      |
@@ -6921,7 +6947,7 @@ namespace NoShadow {
 
 /**
  * @description Disallow aliasing `this`
- * @link https://typescript-eslint.io/rules/no-this-alias
+ * @link https://typescript-eslint.io/rules/no-this-alias/
  *
  *  ```md
  *  | key         | value       |
@@ -6976,7 +7002,7 @@ namespace NoThisAlias {
 
 /**
  * @description Disallow type aliases
- * @link https://typescript-eslint.io/rules/no-type-alias
+ * @link https://typescript-eslint.io/rules/no-type-alias/
  *
  *  ```md
  *  | key        | value      |
@@ -7058,7 +7084,7 @@ namespace NoTypeAlias {
 
 /**
  * @description Disallow unnecessary equality comparisons against boolean literals
- * @link https://typescript-eslint.io/rules/no-unnecessary-boolean-literal-compare
+ * @link https://typescript-eslint.io/rules/no-unnecessary-boolean-literal-compare/
  *
  *  ```md
  *  | key                  | value      |
@@ -7120,7 +7146,7 @@ namespace NoUnnecessaryBooleanLiteralCompare {
 
 /**
  * @description Disallow conditionals where the type is always truthy or always falsy
- * @link https://typescript-eslint.io/rules/no-unnecessary-condition
+ * @link https://typescript-eslint.io/rules/no-unnecessary-condition/
  *
  *  ```md
  *  | key                  | value      |
@@ -7197,7 +7223,7 @@ namespace NoUnnecessaryCondition {
 
 /**
  * @description Disallow unnecessary assignment of constructor property parameter
- * @link https://typescript-eslint.io/rules/no-unnecessary-parameter-property-assignment
+ * @link https://typescript-eslint.io/rules/no-unnecessary-parameter-property-assignment/
  *
  *  ```md
  *  | key        | value      |
@@ -7214,7 +7240,7 @@ namespace NoUnnecessaryParameterPropertyAssignment {
 
 /**
  * @description Disallow unnecessary namespace qualifiers
- * @link https://typescript-eslint.io/rules/no-unnecessary-qualifier
+ * @link https://typescript-eslint.io/rules/no-unnecessary-qualifier/
  *
  *  ```md
  *  | key                  | value      |
@@ -7233,7 +7259,7 @@ namespace NoUnnecessaryQualifier {
 
 /**
  * @description Disallow unnecessary template expressions
- * @link https://typescript-eslint.io/rules/no-unnecessary-template-expression
+ * @link https://typescript-eslint.io/rules/no-unnecessary-template-expression/
  *
  *  ```md
  *  | key                  | value      |
@@ -7253,7 +7279,7 @@ namespace NoUnnecessaryTemplateExpression {
 
 /**
  * @description Disallow type arguments that are equal to the default
- * @link https://typescript-eslint.io/rules/no-unnecessary-type-arguments
+ * @link https://typescript-eslint.io/rules/no-unnecessary-type-arguments/
  *
  *  ```md
  *  | key                  | value      |
@@ -7273,7 +7299,7 @@ namespace NoUnnecessaryTypeArguments {
 
 /**
  * @description Disallow type assertions that do not change the type of an expression
- * @link https://typescript-eslint.io/rules/no-unnecessary-type-assertion
+ * @link https://typescript-eslint.io/rules/no-unnecessary-type-assertion/
  *
  *  ```md
  *  | key                  | value       |
@@ -7330,7 +7356,7 @@ namespace NoUnnecessaryTypeAssertion {
 
 /**
  * @description Disallow unnecessary constraints on generic types
- * @link https://typescript-eslint.io/rules/no-unnecessary-type-constraint
+ * @link https://typescript-eslint.io/rules/no-unnecessary-type-constraint/
  *
  *  ```md
  *  | key            | value       |
@@ -7349,7 +7375,7 @@ namespace NoUnnecessaryTypeConstraint {
 
 /**
  * @description Disallow conversion idioms when they do not change the type or value of the expression
- * @link https://typescript-eslint.io/rules/no-unnecessary-type-conversion
+ * @link https://typescript-eslint.io/rules/no-unnecessary-type-conversion/
  *
  *  ```md
  *  | key                  | value      |
@@ -7369,7 +7395,7 @@ namespace NoUnnecessaryTypeConversion {
 
 /**
  * @description Disallow type parameters that aren't used multiple times
- * @link https://typescript-eslint.io/rules/no-unnecessary-type-parameters
+ * @link https://typescript-eslint.io/rules/no-unnecessary-type-parameters/
  *
  *  ```md
  *  | key                  | value   |
@@ -7389,7 +7415,7 @@ namespace NoUnnecessaryTypeParameters {
 
 /**
  * @description Disallow calling a function with a value with type `any`
- * @link https://typescript-eslint.io/rules/no-unsafe-argument
+ * @link https://typescript-eslint.io/rules/no-unsafe-argument/
  *
  *  ```md
  *  | key                  | value       |
@@ -7408,7 +7434,7 @@ namespace NoUnsafeArgument {
 
 /**
  * @description Disallow assigning a value with type `any` to variables and properties
- * @link https://typescript-eslint.io/rules/no-unsafe-assignment
+ * @link https://typescript-eslint.io/rules/no-unsafe-assignment/
  *
  *  ```md
  *  | key                  | value       |
@@ -7427,7 +7453,7 @@ namespace NoUnsafeAssignment {
 
 /**
  * @description Disallow calling a value with type `any`
- * @link https://typescript-eslint.io/rules/no-unsafe-call
+ * @link https://typescript-eslint.io/rules/no-unsafe-call/
  *
  *  ```md
  *  | key                  | value       |
@@ -7445,8 +7471,27 @@ namespace NoUnsafeCall {
 }
 
 /**
+ * @description Disallow assigning non-instance values to class instance typed locations
+ * @link https://typescript-eslint.io/rules/no-unsafe-class-instance-assignment/
+ *
+ *  ```md
+ *  | key                  | value   |
+ *  | :------------------- | :------ |
+ *  | type                 | problem |
+ *  | deprecated           | false   |
+ *  | recommended          | strict  |
+ *  | requiresTypeChecking | true    |
+ *  ```
+ *
+ * @internal Reached by indexing the rules record by the rule's name.
+ */
+namespace NoUnsafeClassInstanceAssignment {
+  export type RuleEntry = Linter.StringSeverity;
+}
+
+/**
  * @description Disallow unsafe declaration merging
- * @link https://typescript-eslint.io/rules/no-unsafe-declaration-merging
+ * @link https://typescript-eslint.io/rules/no-unsafe-declaration-merging/
  *
  *  ```md
  *  | key                  | value       |
@@ -7465,7 +7510,7 @@ namespace NoUnsafeDeclarationMerging {
 
 /**
  * @description Disallow assigning non-enum values to enum typed locations
- * @link https://typescript-eslint.io/rules/no-unsafe-enum-assignment
+ * @link https://typescript-eslint.io/rules/no-unsafe-enum-assignment/
  *
  *  ```md
  *  | key                  | value   |
@@ -7484,7 +7529,7 @@ namespace NoUnsafeEnumAssignment {
 
 /**
  * @description Disallow comparing an enum value with a non-enum value
- * @link https://typescript-eslint.io/rules/no-unsafe-enum-comparison
+ * @link https://typescript-eslint.io/rules/no-unsafe-enum-comparison/
  *
  *  ```md
  *  | key                  | value       |
@@ -7504,7 +7549,7 @@ namespace NoUnsafeEnumComparison {
 
 /**
  * @description Disallow using the unsafe built-in Function type
- * @link https://typescript-eslint.io/rules/no-unsafe-function-type
+ * @link https://typescript-eslint.io/rules/no-unsafe-function-type/
  *
  *  ```md
  *  | key         | value       |
@@ -7522,7 +7567,7 @@ namespace NoUnsafeFunctionType {
 
 /**
  * @description Disallow member access on a value with type `any`
- * @link https://typescript-eslint.io/rules/no-unsafe-member-access
+ * @link https://typescript-eslint.io/rules/no-unsafe-member-access/
  *
  *  ```md
  *  | key                  | value       |
@@ -7567,7 +7612,7 @@ namespace NoUnsafeMemberAccess {
 
 /**
  * @description Disallow returning a value with type `any` from a function
- * @link https://typescript-eslint.io/rules/no-unsafe-return
+ * @link https://typescript-eslint.io/rules/no-unsafe-return/
  *
  *  ```md
  *  | key                  | value       |
@@ -7586,7 +7631,7 @@ namespace NoUnsafeReturn {
 
 /**
  * @description Disallow type assertions that narrow a type
- * @link https://typescript-eslint.io/rules/no-unsafe-type-assertion
+ * @link https://typescript-eslint.io/rules/no-unsafe-type-assertion/
  *
  *  ```md
  *  | key                  | value   |
@@ -7604,7 +7649,7 @@ namespace NoUnsafeTypeAssertion {
 
 /**
  * @description Require unary negation to take a number
- * @link https://typescript-eslint.io/rules/no-unsafe-unary-minus
+ * @link https://typescript-eslint.io/rules/no-unsafe-unary-minus/
  *
  *  ```md
  *  | key                  | value       |
@@ -7623,7 +7668,7 @@ namespace NoUnsafeUnaryMinus {
 
 /**
  * @description Disallow unused expressions
- * @link https://typescript-eslint.io/rules/no-unused-expressions
+ * @link https://typescript-eslint.io/rules/no-unused-expressions/
  *
  *  ```md
  *  | key         | value       |
@@ -7679,7 +7724,7 @@ namespace NoUnusedExpressions {
 
 /**
  * @description Disallow unused private class members
- * @link https://typescript-eslint.io/rules/no-unused-private-class-members
+ * @link https://typescript-eslint.io/rules/no-unused-private-class-members/
  *
  *  ```md
  *  | key                  | value   |
@@ -7697,7 +7742,7 @@ namespace NoUnusedPrivateClassMembers {
 
 /**
  * @description Disallow unused variables
- * @link https://typescript-eslint.io/rules/no-unused-vars
+ * @link https://typescript-eslint.io/rules/no-unused-vars/
  *
  *  ```md
  *  | key            | value       |
@@ -7870,7 +7915,7 @@ namespace NoUnusedVars {
 
 /**
  * @description Disallow the use of variables before they are defined
- * @link https://typescript-eslint.io/rules/no-use-before-define
+ * @link https://typescript-eslint.io/rules/no-use-before-define/
  *
  *  ```md
  *  | key        | value   |
@@ -7974,7 +8019,7 @@ namespace NoUseBeforeDefine {
 
 /**
  * @description Disallow unnecessary constructors
- * @link https://typescript-eslint.io/rules/no-useless-constructor
+ * @link https://typescript-eslint.io/rules/no-useless-constructor/
  *
  *  ```md
  *  | key            | value   |
@@ -7993,7 +8038,7 @@ namespace NoUselessConstructor {
 
 /**
  * @description Disallow default values that will never be used
- * @link https://typescript-eslint.io/rules/no-useless-default-assignment
+ * @link https://typescript-eslint.io/rules/no-useless-default-assignment/
  *
  *  ```md
  *  | key                  | value      |
@@ -8039,7 +8084,7 @@ namespace NoUselessDefaultAssignment {
 
 /**
  * @description Disallow empty exports that don't change anything in a module file
- * @link https://typescript-eslint.io/rules/no-useless-empty-export
+ * @link https://typescript-eslint.io/rules/no-useless-empty-export/
  *
  *  ```md
  *  | key            | value      |
@@ -8058,7 +8103,7 @@ namespace NoUselessEmptyExport {
 
 /**
  * @description Disallow `require` statements except in import statements
- * @link https://typescript-eslint.io/rules/no-var-requires
+ * @link https://typescript-eslint.io/rules/no-var-requires/
  *
  *  ```md
  *  | key        | value   |
@@ -8096,7 +8141,7 @@ namespace NoVarRequires {
 
 /**
  * @description Disallow using confusing built-in primitive class wrappers
- * @link https://typescript-eslint.io/rules/no-wrapper-object-types
+ * @link https://typescript-eslint.io/rules/no-wrapper-object-types/
  *
  *  ```md
  *  | key         | value       |
@@ -8115,7 +8160,7 @@ namespace NoWrapperObjectTypes {
 
 /**
  * @description Enforce non-null assertions over explicit type assertions
- * @link https://typescript-eslint.io/rules/non-nullable-type-assertion-style
+ * @link https://typescript-eslint.io/rules/non-nullable-type-assertion-style/
  *
  *  ```md
  *  | key                  | value      |
@@ -8135,7 +8180,7 @@ namespace NonNullableTypeAssertionStyle {
 
 /**
  * @description Disallow throwing non-`Error` values as exceptions
- * @link https://typescript-eslint.io/rules/only-throw-error
+ * @link https://typescript-eslint.io/rules/only-throw-error/
  *
  *  ```md
  *  | key                  | value       |
@@ -8329,7 +8374,7 @@ namespace OnlyThrowError {
 
 /**
  * @description Require or disallow parameter properties in class constructors
- * @link https://typescript-eslint.io/rules/parameter-properties
+ * @link https://typescript-eslint.io/rules/parameter-properties/
  *
  *  ```md
  *  | key        | value   |
@@ -8410,7 +8455,7 @@ namespace ParameterProperties {
 
 /**
  * @description Enforce the use of `as const` over literal type
- * @link https://typescript-eslint.io/rules/prefer-as-const
+ * @link https://typescript-eslint.io/rules/prefer-as-const/
  *
  *  ```md
  *  | key            | value       |
@@ -8430,7 +8475,7 @@ namespace PreferAsConst {
 
 /**
  * @description Require destructuring from arrays and/or objects
- * @link https://typescript-eslint.io/rules/prefer-destructuring
+ * @link https://typescript-eslint.io/rules/prefer-destructuring/
  *
  *  ```md
  *  | key                  | value      |
@@ -8549,7 +8594,7 @@ namespace PreferDestructuring {
 
 /**
  * @description Require each enum member value to be explicitly initialized
- * @link https://typescript-eslint.io/rules/prefer-enum-initializers
+ * @link https://typescript-eslint.io/rules/prefer-enum-initializers/
  *
  *  ```md
  *  | key            | value      |
@@ -8567,7 +8612,7 @@ namespace PreferEnumInitializers {
 
 /**
  * @description Enforce the use of Array.prototype.find() over Array.prototype.filter() followed by [0] when looking for a single result
- * @link https://typescript-eslint.io/rules/prefer-find
+ * @link https://typescript-eslint.io/rules/prefer-find/
  *
  *  ```md
  *  | key                  | value      |
@@ -8587,7 +8632,7 @@ namespace PreferFind {
 
 /**
  * @description Enforce the use of `for-of` loop over the standard `for` loop where possible
- * @link https://typescript-eslint.io/rules/prefer-for-of
+ * @link https://typescript-eslint.io/rules/prefer-for-of/
  *
  *  ```md
  *  | key         | value      |
@@ -8605,7 +8650,7 @@ namespace PreferForOf {
 
 /**
  * @description Enforce using function types instead of interfaces with call signatures
- * @link https://typescript-eslint.io/rules/prefer-function-type
+ * @link https://typescript-eslint.io/rules/prefer-function-type/
  *
  *  ```md
  *  | key         | value      |
@@ -8624,7 +8669,7 @@ namespace PreferFunctionType {
 
 /**
  * @description Enforce `includes` method over `indexOf` method
- * @link https://typescript-eslint.io/rules/prefer-includes
+ * @link https://typescript-eslint.io/rules/prefer-includes/
  *
  *  ```md
  *  | key                  | value      |
@@ -8644,7 +8689,7 @@ namespace PreferIncludes {
 
 /**
  * @description Require all enum members to be literal values
- * @link https://typescript-eslint.io/rules/prefer-literal-enum-member
+ * @link https://typescript-eslint.io/rules/prefer-literal-enum-member/
  *
  *  ```md
  *  | key                  | value      |
@@ -8689,7 +8734,7 @@ namespace PreferLiteralEnumMember {
 
 /**
  * @description Require using `namespace` keyword over `module` keyword to declare custom TypeScript modules
- * @link https://typescript-eslint.io/rules/prefer-namespace-keyword
+ * @link https://typescript-eslint.io/rules/prefer-namespace-keyword/
  *
  *  ```md
  *  | key         | value       |
@@ -8708,7 +8753,7 @@ namespace PreferNamespaceKeyword {
 
 /**
  * @description Enforce using the nullish coalescing operator instead of logical assignments or chaining
- * @link https://typescript-eslint.io/rules/prefer-nullish-coalescing
+ * @link https://typescript-eslint.io/rules/prefer-nullish-coalescing/
  *
  *  ```md
  *  | key                  | value      |
@@ -8852,7 +8897,7 @@ namespace PreferNullishCoalescing {
 
 /**
  * @description Enforce using concise optional chain expressions instead of chained logical ands, negated logical ors, or empty objects
- * @link https://typescript-eslint.io/rules/prefer-optional-chain
+ * @link https://typescript-eslint.io/rules/prefer-optional-chain/
  *
  *  ```md
  *  | key                  | value      |
@@ -8955,7 +9000,7 @@ namespace PreferOptionalChain {
 
 /**
  * @description Require using Error objects as Promise rejection reasons
- * @link https://typescript-eslint.io/rules/prefer-promise-reject-errors
+ * @link https://typescript-eslint.io/rules/prefer-promise-reject-errors/
  *
  *  ```md
  *  | key                  | value       |
@@ -9149,7 +9194,7 @@ namespace PreferPromiseRejectErrors {
 
 /**
  * @description Require private members to be marked as `readonly` if they're never modified outside of the constructor
- * @link https://typescript-eslint.io/rules/prefer-readonly
+ * @link https://typescript-eslint.io/rules/prefer-readonly/
  *
  *  ```md
  *  | key                  | value      |
@@ -9194,7 +9239,7 @@ namespace PreferReadonly {
 
 /**
  * @description Require function parameters to be typed as `readonly` to prevent accidental mutation of inputs
- * @link https://typescript-eslint.io/rules/prefer-readonly-parameter-types
+ * @link https://typescript-eslint.io/rules/prefer-readonly-parameter-types/
  *
  *  ```md
  *  | key                  | value      |
@@ -9387,7 +9432,7 @@ namespace PreferReadonlyParameterTypes {
 
 /**
  * @description Enforce using type parameter when calling `Array#reduce` instead of using a type assertion
- * @link https://typescript-eslint.io/rules/prefer-reduce-type-parameter
+ * @link https://typescript-eslint.io/rules/prefer-reduce-type-parameter/
  *
  *  ```md
  *  | key                  | value   |
@@ -9407,7 +9452,7 @@ namespace PreferReduceTypeParameter {
 
 /**
  * @description Enforce `RegExp#exec` over `String#match` if no global flag is provided
- * @link https://typescript-eslint.io/rules/prefer-regexp-exec
+ * @link https://typescript-eslint.io/rules/prefer-regexp-exec/
  *
  *  ```md
  *  | key                  | value      |
@@ -9427,7 +9472,7 @@ namespace PreferRegexpExec {
 
 /**
  * @description Enforce that `this` is used when only `this` type is returned
- * @link https://typescript-eslint.io/rules/prefer-return-this-type
+ * @link https://typescript-eslint.io/rules/prefer-return-this-type/
  *
  *  ```md
  *  | key                  | value      |
@@ -9447,7 +9492,7 @@ namespace PreferReturnThisType {
 
 /**
  * @description Enforce using `String#startsWith` and `String#endsWith` over other equivalent methods of checking substrings
- * @link https://typescript-eslint.io/rules/prefer-string-starts-ends-with
+ * @link https://typescript-eslint.io/rules/prefer-string-starts-ends-with/
  *
  *  ```md
  *  | key                  | value      |
@@ -9497,7 +9542,7 @@ namespace PreferStringStartsEndsWith {
 
 /**
  * @description Enforce using `@ts-expect-error` over `@ts-ignore`
- * @link https://typescript-eslint.io/rules/prefer-ts-expect-error
+ * @link https://typescript-eslint.io/rules/prefer-ts-expect-error/
  *
  *  ```md
  *  | key        | value   |
@@ -9515,7 +9560,7 @@ namespace PreferTsExpectError {
 
 /**
  * @description Require any function or method that returns a Promise to be marked async
- * @link https://typescript-eslint.io/rules/promise-function-async
+ * @link https://typescript-eslint.io/rules/promise-function-async/
  *
  *  ```md
  *  | key                  | value      |
@@ -9603,7 +9648,7 @@ namespace PromiseFunctionAsync {
 
 /**
  * @description Enforce that `get()` types should be assignable to their equivalent `set()` type
- * @link https://typescript-eslint.io/rules/related-getter-setter-pairs
+ * @link https://typescript-eslint.io/rules/related-getter-setter-pairs/
  *
  *  ```md
  *  | key                  | value   |
@@ -9622,7 +9667,7 @@ namespace RelatedGetterSetterPairs {
 
 /**
  * @description Require `Array#sort` and `Array#toSorted` calls to always provide a `compareFunction`
- * @link https://typescript-eslint.io/rules/require-array-sort-compare
+ * @link https://typescript-eslint.io/rules/require-array-sort-compare/
  *
  *  ```md
  *  | key                  | value   |
@@ -9666,7 +9711,7 @@ namespace RequireArraySortCompare {
 
 /**
  * @description Disallow async functions which do not return promises and have no `await` expression
- * @link https://typescript-eslint.io/rules/require-await
+ * @link https://typescript-eslint.io/rules/require-await/
  *
  *  ```md
  *  | key                  | value       |
@@ -9686,7 +9731,7 @@ namespace RequireAwait {
 
 /**
  * @description Require both operands of addition to be the same type and be `bigint`, `number`, or `string`
- * @link https://typescript-eslint.io/rules/restrict-plus-operands
+ * @link https://typescript-eslint.io/rules/restrict-plus-operands/
  *
  *  ```md
  *  | key                  | value   |
@@ -9770,7 +9815,7 @@ namespace RestrictPlusOperands {
 
 /**
  * @description Enforce template literal expressions to be of `string` type
- * @link https://typescript-eslint.io/rules/restrict-template-expressions
+ * @link https://typescript-eslint.io/rules/restrict-template-expressions/
  *
  *  ```md
  *  | key                  | value   |
@@ -9995,7 +10040,7 @@ namespace RestrictTemplateExpressions {
 
 /**
  * @description Enforce consistent awaiting of returned promises
- * @link https://typescript-eslint.io/rules/return-await
+ * @link https://typescript-eslint.io/rules/return-await/
  *
  *  ```md
  *  | key                  | value   |
@@ -10059,7 +10104,7 @@ namespace ReturnAwait {
 
 /**
  * @description Enforce constituents of a type union/intersection to be sorted alphabetically
- * @link https://typescript-eslint.io/rules/sort-type-constituents
+ * @link https://typescript-eslint.io/rules/sort-type-constituents/
  *
  *  ```md
  *  | key            | value      |
@@ -10125,7 +10170,7 @@ namespace SortTypeConstituents {
 
 /**
  * @description Disallow certain types in boolean expressions
- * @link https://typescript-eslint.io/rules/strict-boolean-expressions
+ * @link https://typescript-eslint.io/rules/strict-boolean-expressions/
  *
  *  ```md
  *  | key                  | value      |
@@ -10151,6 +10196,10 @@ namespace StrictBooleanExpressions {
    *       "allowAny": {
    *         "type": "boolean",
    *         "description": "Whether to allow `any`s in a boolean context."
+   *       },
+   *       "allowEnum": {
+   *         "type": "boolean",
+   *         "description": "Whether to allow `enum`s in a boolean context."
    *       },
    *       "allowNullableBoolean": {
    *         "type": "boolean",
@@ -10195,6 +10244,10 @@ namespace StrictBooleanExpressions {
      */
     allowAny?: boolean;
     /**
+     * Whether to allow `enum`s in a boolean context.
+     */
+    allowEnum?: boolean;
+    /**
      * Whether to allow nullable `boolean`s in a boolean context.
      */
     allowNullableBoolean?: boolean;
@@ -10234,7 +10287,7 @@ namespace StrictBooleanExpressions {
 
 /**
  * @description Disallow passing a value-returning function in a position accepting a void function
- * @link https://typescript-eslint.io/rules/strict-void-return
+ * @link https://typescript-eslint.io/rules/strict-void-return/
  *
  *  ```md
  *  | key                  | value   |
@@ -10279,7 +10332,7 @@ namespace StrictVoidReturn {
 
 /**
  * @description Require switch-case statements to be exhaustive
- * @link https://typescript-eslint.io/rules/switch-exhaustiveness-check
+ * @link https://typescript-eslint.io/rules/switch-exhaustiveness-check/
  *
  *  ```md
  *  | key                  | value      |
@@ -10348,7 +10401,7 @@ namespace SwitchExhaustivenessCheck {
 
 /**
  * @description Disallow certain triple slash directives in favor of ES6-style import declarations
- * @link https://typescript-eslint.io/rules/triple-slash-reference
+ * @link https://typescript-eslint.io/rules/triple-slash-reference/
  *
  *  ```md
  *  | key         | value       |
@@ -10421,7 +10474,7 @@ namespace TripleSlashReference {
 
 /**
  * @description Require type annotations in certain places
- * @link https://typescript-eslint.io/rules/typedef
+ * @link https://typescript-eslint.io/rules/typedef/
  *
  *  ```md
  *  | key        | value      |
@@ -10484,7 +10537,7 @@ namespace Typedef {
 
 /**
  * @description Enforce unbound methods are called with their expected scope
- * @link https://typescript-eslint.io/rules/unbound-method
+ * @link https://typescript-eslint.io/rules/unbound-method/
  *
  *  ```md
  *  | key                  | value       |
@@ -10529,7 +10582,7 @@ namespace UnboundMethod {
 
 /**
  * @description Disallow two overloads that could be unified into one with a union or an optional/rest parameter
- * @link https://typescript-eslint.io/rules/unified-signatures
+ * @link https://typescript-eslint.io/rules/unified-signatures/
  *
  *  ```md
  *  | key         | value      |
@@ -10581,7 +10634,7 @@ namespace UnifiedSignatures {
 
 /**
  * @description Enforce typing arguments in Promise rejection callbacks as `unknown`
- * @link https://typescript-eslint.io/rules/use-unknown-in-catch-callback-variable
+ * @link https://typescript-eslint.io/rules/use-unknown-in-catch-callback-variable/
  *
  *  ```md
  *  | key                  | value      |
@@ -10676,6 +10729,7 @@ export type TypeScriptEslintRules = Readonly<{
   '@typescript-eslint/no-unsafe-argument': NoUnsafeArgument.RuleEntry;
   '@typescript-eslint/no-unsafe-assignment': NoUnsafeAssignment.RuleEntry;
   '@typescript-eslint/no-unsafe-call': NoUnsafeCall.RuleEntry;
+  '@typescript-eslint/no-unsafe-class-instance-assignment': NoUnsafeClassInstanceAssignment.RuleEntry;
   '@typescript-eslint/no-unsafe-declaration-merging': NoUnsafeDeclarationMerging.RuleEntry;
   '@typescript-eslint/no-unsafe-enum-assignment': NoUnsafeEnumAssignment.RuleEntry;
   '@typescript-eslint/no-unsafe-enum-comparison': NoUnsafeEnumComparison.RuleEntry;
@@ -10741,6 +10795,7 @@ export type TypeScriptEslintRules = Readonly<{
 }>;
 
 export type TypeScriptEslintRulesOption = Readonly<{
+  '@typescript-eslint/adjacent-overload-signatures': AdjacentOverloadSignatures.Options;
   '@typescript-eslint/array-type': ArrayType.Options;
   '@typescript-eslint/await-thenable': AwaitThenable.Options;
   '@typescript-eslint/ban-ts-comment': BanTsComment.Options;

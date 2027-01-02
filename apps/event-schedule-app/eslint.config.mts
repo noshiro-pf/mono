@@ -217,6 +217,15 @@ export default [
       ],
     }),
   },
+  {
+    // `@firebase/rules-unit-testing` types the Firestore it hands out as the
+    // compat class, and says the modular functions this test calls take it, so
+    // the rule reports each of those calls.
+    files: ['test/firestore-rules.test.mts'],
+    rules: defineKnownRules({
+      '@typescript-eslint/no-unsafe-class-instance-assignment': 'off',
+    }),
+  },
 
   // Last, so that nothing above turns these back on.
   eslintConfigOffForOxlint,

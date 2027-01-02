@@ -4,7 +4,7 @@ import {
   getImportDeclarations,
   isShadowedCallee,
 } from 'eslint-rule-forge';
-import { Arr, castDeepMutable } from 'ts-data-forge';
+import { Arr } from 'ts-data-forge';
 import type { DeepReadonly } from 'ts-type-forge';
 
 /** Which of immer's recipe-taking functions a callee calls. */
@@ -35,7 +35,7 @@ export const buildImmerProduceResolver = (
   const resolveCallee = buildCalleeResolver(immerImports);
 
   return (callee) => {
-    const resolved = resolveCallee(castDeepMutable(callee));
+    const resolved = resolveCallee(castExpression(callee));
 
     if (
       resolved === undefined ||
@@ -59,3 +59,15 @@ export const buildImmerProduceResolver = (
 };
 
 const immerModule = 'immer';
+
+/**
+ * `castDeepMutable` maps `DeepReadonly<TSESTree.Expression>` structurally, and
+ * comparing the result with the nominal `TSESTree.Expression` union exceeds the
+ * compiler's stack depth since typescript-eslint 8.73 widened the AST types.
+ * Casting straight back to the node type keeps the comparison cheap.
+ */
+const castExpression = (
+  node: DeepReadonly<TSESTree.Expression>,
+): TSESTree.Expression =>
+  // eslint-disable-next-line total-functions/no-unsafe-type-assertion
+  node as TSESTree.Expression;

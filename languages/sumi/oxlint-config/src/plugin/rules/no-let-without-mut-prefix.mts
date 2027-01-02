@@ -78,7 +78,12 @@ export const noLetWithoutMutPrefix = createRule({
               return [target.argument];
 
             case AST_NODE_TYPES.MemberExpression:
-              // Not a binding (only reachable through an assignment pattern).
+            case AST_NODE_TYPES.TSAsExpression:
+            case AST_NODE_TYPES.TSNonNullExpression:
+            case AST_NODE_TYPES.TSSatisfiesExpression:
+            case AST_NODE_TYPES.TSTypeAssertion:
+              // Not a binding: an assignment target, which a declaration's
+              // pattern never holds (`let [a as b] = …` does not parse).
               return [];
           }
         });
