@@ -532,10 +532,10 @@ rules and those under "Testing" are in `docs/typescript-coding-rules.md`.
 ## Lint rules
 
 A custom rule (ESLint, the Sumi oxlint plugin or checker, a codemod) must see
-through `as`, `satisfies`, `!`, `<T>` and parentheses. Otherwise a wrapper
-hides the pattern it looks for, or vouches for a type the value does not have,
-and nothing fails. Read `docs/writing-lint-rules.md`, which says how and which
-tests to write, before writing or changing one.
+through `as`, `satisfies`, `!`, `<T>` and parentheses. Otherwise a wrapper hides
+the pattern it looks for, or vouches for a type the value does not have, and
+nothing fails. Read `docs/writing-lint-rules.md`, which says how, which tests to
+write and which plugin a rule goes in, before writing or changing one.
 
 ## Libraries
 

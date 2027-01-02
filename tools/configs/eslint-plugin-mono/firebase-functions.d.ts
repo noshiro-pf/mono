@@ -1,6 +1,7 @@
-// A stand-in for the `firebase-functions` package, which this package does not
-// depend on: `no-unreturned-promise-in-cloud-function.test.mts` references it
-// to check that a function the package declares is read as a trigger registrar.
+// A stand-in for the `firebase-functions` package, which the repository root
+// does not depend on: `no-unreturned-promise-in-cloud-function.test.mts`
+// references it to check that a function the package declares is read as a
+// trigger registrar.
 // A script, so that the module is ambient; the rule reads such a module by its
 // name, as it reads the package under `node_modules`.
 declare module 'firebase-functions' {
