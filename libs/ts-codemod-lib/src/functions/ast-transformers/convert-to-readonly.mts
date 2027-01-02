@@ -864,6 +864,43 @@ const takesOffReadonly = (
   !hasDisableNextLineCommentAround(node);
 
 /**
+ * `text`, the text of `type`, to be written in place of `node`, a wrapper around
+ * `type` whose `<…>` delimited it: in parentheses where the type around `node`
+ * binds tighter than `type` may (`DeepReadonly<A | B>[]` -> `(A | B)[]`), and as
+ * it is everywhere else.
+ */
+const inPositionOf = (
+  // eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+  node: tsm.TypeNode,
+  // eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+  type: tsm.TypeNode,
+  text: string,
+): string => {
+  const parent = node.getParent();
+
+  const bindsTighter =
+    parent !== undefined &&
+    (parent.isKind(tsm.SyntaxKind.ArrayType) ||
+      parent.isKind(tsm.SyntaxKind.TypeOperator) ||
+      parent.isKind(tsm.SyntaxKind.IndexedAccessType) ||
+      parent.isKind(tsm.SyntaxKind.OptionalType) ||
+      parent.isKind(tsm.SyntaxKind.UnionType) ||
+      parent.isKind(tsm.SyntaxKind.IntersectionType) ||
+      parent.isKind(tsm.SyntaxKind.ConditionalType));
+
+  const isCompound =
+    type.isKind(tsm.SyntaxKind.UnionType) ||
+    type.isKind(tsm.SyntaxKind.IntersectionType) ||
+    type.isKind(tsm.SyntaxKind.FunctionType) ||
+    type.isKind(tsm.SyntaxKind.ConstructorType) ||
+    type.isKind(tsm.SyntaxKind.ConditionalType) ||
+    type.isKind(tsm.SyntaxKind.TypeOperator) ||
+    type.isKind(tsm.SyntaxKind.InferType);
+
+  return bindsTighter && isCompound ? wrapWithParentheses(text) : text;
+};
+
+/**
  * - `tr(ReadonlyArray<E>) |-> readonly tr(E)[]`
  * - `tr(Readonly<Readonly<E>>) |-> Readonly<tr(E)>`
  * - `tr(DeepReadonly<Readonly<E>>) |-> DeepReadonly<tr(E)>`
@@ -1142,11 +1179,7 @@ const transformTypeReferenceNode = (
 
     // `T` with the parentheses that `Readonly<...>` made unnecessary and its
     // position may need (`Readonly<A | B>[]` -> `(A | B)[]`).
-    const unwrappedText =
-      T.isKind(tsm.SyntaxKind.UnionType) ||
-      T.isKind(tsm.SyntaxKind.IntersectionType)
-        ? wrapWithParentheses(TText)
-        : TText;
+    const unwrappedText = inPositionOf(node, T, TText);
 
     // DeepReadonly<Readonly<T>> -> DeepReadonly<T>
     if (readonlyContext.type === 'DeepReadonly') {
@@ -1255,7 +1288,7 @@ const transformTypeReferenceNode = (
     // Readonly<readonly E[]> -> readonly E[]
     // Readonly<readonly [E1, E2, E3]> -> readonly [E1, E2, E3]
     if (isReadonlyTupleOrArrayTypeNode(T)) {
-      options.replaceNode(node, TText);
+      options.replaceNode(node, inPositionOf(node, T, TText));
 
       return;
     }
@@ -1300,7 +1333,7 @@ const transformTypeReferenceNode = (
 
     // DeepReadonly<DeepReadonly<T>> -> DeepReadonly<T>
     if (readonlyContext.type === 'DeepReadonly') {
-      options.replaceNode(node, T.getFullText());
+      options.replaceNode(node, inPositionOf(node, T, T.getFullText()));
 
       return;
     }
@@ -1520,15 +1553,21 @@ const transformTypeOperatorNode = (
   >,
   options: ReadonlyTransformerOptionsInternal,
 ): void => {
+  // `keyof T` and `unique symbol` are types of their own: nothing around them
+  // makes the operator redundant as it does `readonly`, and neither
+  // `DeepReadonly` nor an indexed access reaches the `T` of `keyof T`.
+  if (node.getOperator() !== tsm.SyntaxKind.ReadonlyKeyword) {
+    transformNode(node.getTypeNode(), initialReadonlyContext, options);
+
+    return;
+  }
+
   // Recursive processing
   transformNode(
     node.getTypeNode(),
     nextReadonlyContext({
       currentReadonlyContext: readonlyContext,
-      nextReadonlyContextType:
-        node.getOperator() === tsm.SyntaxKind.ReadonlyKeyword
-          ? 'readonly'
-          : 'none',
+      nextReadonlyContextType: 'readonly',
       indexedAccessDepthChange: 'decr',
     }),
     options,
@@ -1921,10 +1960,51 @@ const unionToString = ({
 };
 
 /**
+ * Whether `node` ends in the constraint of an `infer` (`infer U extends X`,
+ * `keyof infer U extends X`, `A | infer U extends X`), which takes in whatever
+ * `|` or `&` follows it.
+ */
+const endsInInferConstraint = (
+  // eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+  node: tsm.TypeNode,
+): boolean => {
+  if (node.isKind(tsm.SyntaxKind.InferType)) {
+    return node.getTypeParameter().getConstraint() !== undefined;
+  }
+
+  const last = node.isKind(tsm.SyntaxKind.TypeOperator)
+    ? node.getTypeNode()
+    : node.isKind(tsm.SyntaxKind.UnionType) ||
+        node.isKind(tsm.SyntaxKind.IntersectionType)
+      ? node.getTypeNodes().at(-1)
+      : undefined;
+
+  return last !== undefined && endsInInferConstraint(last);
+};
+
+/** `| A | B` |-> `A | B`, comments in front of the operator kept. */
+const withoutLeadingOperator = (text: string, operator: '&' | '|'): string => {
+  const scanner = tsm.ts.createScanner(
+    tsm.ts.ScriptTarget.Latest,
+    /* skipTrivia */ true,
+    tsm.ts.LanguageVariant.Standard,
+    text,
+  );
+
+  scanner.scan();
+
+  return scanner.getTokenText() === operator
+    ? (`${text.slice(0, scanner.getTokenStart())}${text.slice(scanner.getTokenEnd())}` as const)
+    : text;
+};
+
+/**
  * `text`, the text of `node`, as a member of a list joined with `operator`: in
  * parentheses where the list would read it otherwise — a function, constructor
- * or conditional type, which would take the members after it in, and a union in
- * an intersection — and as it is everywhere else.
+ * or conditional type, or an `infer` with a constraint, which would take the
+ * members after it in, and a union in an intersection — without the leading
+ * `operator` a list of the same kind may open with, which the separator in front
+ * of the member would repeat, and as it is everywhere else.
  */
 const asMemberOf = (
   // eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
@@ -1935,9 +2015,10 @@ const asMemberOf = (
   node.isKind(tsm.SyntaxKind.FunctionType) ||
   node.isKind(tsm.SyntaxKind.ConstructorType) ||
   node.isKind(tsm.SyntaxKind.ConditionalType) ||
+  endsInInferConstraint(node) ||
   (operator === '&' && node.isKind(tsm.SyntaxKind.UnionType))
     ? wrapWithParentheses(text)
-    : text.trim();
+    : withoutLeadingOperator(text, operator).trim();
 
 /**
  * - `tr(DeepReadonly<A> | B | DeepReadonly<C>) |-> DeepReadonly<A | C> | B`
@@ -2295,8 +2376,18 @@ const transformUnionOrIntersectionTypeNodeImpl = (
   // included: there is nothing to reprint. A list of one member is still
   // reprinted as that member, without its leading operator: the handler of a
   // `Readonly` around it reads the member, not the list.
+  //
+  // The last member may be an `infer` with a constraint and no parentheses,
+  // which `memberText` adds in case the groups move it: it is compared with them.
   const asWritten = sortedTexts(
-    newTypes.map((n) => withLeadingComments(n, n.getText())),
+    newTypes.map((n) =>
+      withLeadingComments(
+        n,
+        endsInInferConstraint(n)
+          ? wrapWithParentheses(n.getText())
+          : n.getText(),
+      ),
+    ),
   );
 
   const asReprinted = sortedTexts(sorted);
