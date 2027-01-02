@@ -49,7 +49,7 @@ export const runtimeImportSpecifiersOf = (root: ts.Node): readonly string[] => {
 };
 
 /** Whether a call's callee is `import` or `require`, seen through wrappers. */
-const isImportCallee = (callee: ts.Node): boolean => {
+export const isImportCallee = (callee: ts.Node): boolean => {
   const unwrapped = skipExpressionWrappers(callee);
 
   // A function `createRequire` returns is not followed under any other name:

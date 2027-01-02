@@ -10,13 +10,13 @@ import {
   memoizeFunction,
   Result,
 } from 'ts-data-forge';
-import * as ts from 'typescript';
 import { projectRootPath } from '../project-root-path.mjs';
+import { moduleSpecifiersOf } from './module-specifiers.mjs';
 import { listLibraryDirs, readRepositoryFile } from './repo-files.mjs';
 
 /**
  * Every module reachable from `entry` by import, re-export, `import()` or
- * `require()` (as `preProcessImports` reads them), type-only ones included (a
+ * `require()` (as `moduleSpecifiersOf` reads them), type-only ones included (a
  * change there is still a change to the file), by paths from the repository
  * root.
  *
@@ -34,16 +34,16 @@ export const walkImports = (
     readSource: read,
     workspacePackages,
     follows,
-    importsOf = preProcessImports,
+    importsOf = moduleSpecifiersOf,
   }: Readonly<{
     readSource: (relativePath: string) => string | undefined;
     workspacePackages: ReadonlyMap<string, string>;
     follows: (directory: string) => boolean;
     /**
-     * What a module imports, given its text: `preProcessImports`, unless a
-     * caller walking more than once passes {@link cachedModuleReader}'s.
+     * What a module imports, given its text and path: `moduleSpecifiersOf`,
+     * unless a caller walking more than once passes {@link cachedModuleReader}'s.
      */
-    importsOf?: (source: string) => readonly string[];
+    importsOf?: (source: string, file: string) => readonly string[];
   }>,
 ): Result<Closure, string> => {
   const mut_files = new Set<string>();
@@ -73,7 +73,7 @@ export const walkImports = (
 
     mut_files.add(file);
 
-    for (const specifier of importsOf(source)) {
+    for (const specifier of importsOf(source, file)) {
       if (specifier.startsWith('.')) {
         const imported = path.posix.join(path.posix.dirname(file), specifier);
 
@@ -138,11 +138,14 @@ export const cachedModuleReader = (
   read: (relativePath: string) => string | undefined = readSource,
 ): Readonly<{
   readSource: (relativePath: string) => string | undefined;
-  importsOf: (source: string) => readonly string[];
+  importsOf: (source: string, file: string) => readonly string[];
 }> =>
   ({
     readSource: memoizeFunction(read, (file: string) => file),
-    importsOf: memoizeFunction(preProcessImports, (source) => source),
+    importsOf: memoizeFunction(
+      (source: string, file: string) => moduleSpecifiersOf(source, file),
+      (source, file) => `${path.extname(file)}\n${source}`,
+    ),
   }) as const;
 
 /** The text of a file by its path from the repository root, or `undefined`. */
@@ -196,17 +199,6 @@ export type Closure = Readonly<{
 
 /** A package's source entry, in the order `CLAUDE.md` names them. */
 const PACKAGE_ENTRIES = ['entry-point.mts', 'index.mts'] as const;
-
-/**
- * The specifiers a module's text imports, as TypeScript's preprocessor reads
- * them, so type-only ones too: static imports and re-exports, and `import()`
- * and `require()` of a string literal, but not a call seen through a wrapper
- * (`(require)!('./x.mjs')`), which nothing in the repository writes.
- */
-const preProcessImports = (source: string): readonly string[] =>
-  ts
-    .preProcessFile(source, true, true)
-    .importedFiles.map(({ fileName }) => fileName);
 
 const toPackageName = (specifier: string): string => {
   const segments = specifier.split('/');

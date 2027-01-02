@@ -14,6 +14,7 @@ import {
   readsForgottenExports,
   typesEntryPoints,
 } from '../lib/forgotten-exports-scope.mjs';
+import { moduleSpecifiersOf } from '../lib/module-specifiers.mjs';
 import { pathFromRoot, projectRootPath } from '../project-root-path.mjs';
 
 /**
@@ -226,8 +227,10 @@ export const findUndeclaredTypeReferences = async (
     // eslint-disable-next-line security/detect-non-literal-fs-filename -- a package directory of the workspace, or a declaration file it reaches
     const text = await fs.readFile(real, 'utf8');
 
-    const { importedFiles, referencedFiles, typeReferenceDirectives } =
-      ts.preProcessFile(text, true, true);
+    const { referencedFiles, typeReferenceDirectives } = ts.preProcessFile(
+      text,
+      false,
+    );
 
     for (const { fileName: reference } of typeReferenceDirectives) {
       if (!isPromised(reference, promised)) {
@@ -239,9 +242,9 @@ export const findUndeclaredTypeReferences = async (
       mut_queue.push(path.resolve(path.dirname(real), fileName));
     }
 
-    for (const { fileName } of importedFiles) {
+    for (const specifier of moduleSpecifiersOf(text, real)) {
       const resolved = ts.resolveModuleName(
-        fileName,
+        specifier,
         real,
         RESOLUTION_OPTIONS,
         ts.sys,

@@ -192,14 +192,14 @@ export const findNetworkFiles = (
     workspacePackages,
   }: Readonly<{
     readSource: (relativePath: string) => string | undefined;
-    importsOf?: (source: string) => readonly string[];
+    importsOf?: (source: string, file: string) => readonly string[];
     workspacePackages: ReadonlyMap<string, string>;
   }>,
 ): Result<ReadonlySet<string>, string> => {
   // Most entries share most of their modules: with `cachedModuleReader`, each
-  // is read and searched for its imports once, by the preprocessor `walkImports`
-  // shares with `check:root:restart-unblock-prs-paths`, and judged once, by a
-  // parse of its own.
+  // is read and searched for its imports once, by the `moduleSpecifiersOf`
+  // `walkImports` shares with `check:root:restart-unblock-prs-paths`, and judged
+  // once, by a parse of its own.
   const fileReaches = memoizeFunction(
     (file: string) => reachesNetwork(file, read(file) ?? ''),
     (file: string) => file,
