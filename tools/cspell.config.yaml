@@ -8,3 +8,6 @@ words:
   # actionlint's author, in configs/release-binaries.json, which as JSON
   # takes no `cspell:ignore`.
   - rhysd
+  # zizmor's organization, in configs/release-binaries.json, for the same
+  # reason.
+  - zizmorcore

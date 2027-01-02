@@ -85,6 +85,9 @@ words:
   - wireit
   - ymdhm
   - zenn
+  # The GitHub Actions security audit: its `# zizmor: ignore[...]` comments sit
+  # in `.github/`, and `check:root:zizmor` runs it from `tools/`.
+  - zizmor
 overrides:
   # A sample diff (`gen:sample-diffs`) is TypeScript with +/- prefixes; read
   # without the TypeScript dictionaries it would flag the package names they

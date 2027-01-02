@@ -1019,7 +1019,7 @@ Nothing checks this; a review does.
   reused by tree, so a result that depends on anything else must skip the
   aggregate with `no_verdict` rather than conclude (see "Reusing a verdict").
 - **Local guards that read this directory**: `check:root:actionlint`,
-  `check:root:ci-commands`, `check:root:workflow-event-name`,
+  `check:root:zizmor`, `check:root:ci-commands`, `check:root:workflow-event-name`,
   `check:root:node-support`, `check:root:restart-unblock-prs-paths`,
   `check:root:dispatch-inputs`, `check:root:lint-pull-request-groups`,
   `check:root:scheduled-failure-report` (a workflow with a `schedule:` trigger
@@ -1031,7 +1031,13 @@ Nothing checks this; a review does.
   too), and reads a `$/` action as `./`, the only form the pinned actionlint
   knows. It downloads the actionlint and shellcheck that
   `tools/configs/release-binaries.json` pins, so it needs nothing installed;
-  `pnpm-update.yml` moves those pins.
+  `pnpm-update.yml` moves those pins. `check:root:zizmor` runs the pinned zizmor
+  over `.github/`, a security audit beyond actionlint's (a dangerous trigger, an
+  injection, a token left in the checkout, wider permissions than a job uses),
+  offline and with `.github/zizmor.yml`, which says why each rule it changes is
+  changed. A finding wrong for its line is silenced on the line with
+  `# zizmor: ignore[<audit>] <why>`, as the three `pull_request_target` triggers
+  are.
 - **`.github/workflows/` and `.github/actions/` are owned in
   `.github/CODEOWNERS`**, which `code-owners.yml` enforces in the ruleset's
   place: a change there by anyone but the owner waits for the owner's approval,
