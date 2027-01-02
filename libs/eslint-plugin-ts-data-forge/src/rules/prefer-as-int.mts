@@ -91,7 +91,7 @@ export const preferAsInt: TSESLint.RuleModule<MessageIds, Options> = {
         // author. Without type information only a number literal is known to be
         // a number, and nothing is known not to be one; nor is a global name
         // known to be ts-type-forge's, so only a cast to an imported name is
-        // fixed there. A cast to a global name is still reported, as advice the
+        // rewritten there. A cast to a global name is still reported, as advice the
         // author can check: the plugin is type-aware, and without types it
         // reads the name as `ts-type-forge/global`'s.
         const hasTypes = sourceCode.parserServices?.program != null;
@@ -171,7 +171,9 @@ export const preferAsInt: TSESLint.RuleModule<MessageIds, Options> = {
  * no narrower when the cast's type is assignable to the operand's (an operand
  * typed `number`), narrower otherwise (`asInt(0)` is `Int & 0`). `asInt8` and
  * `asUint8` are not generic, and never narrower. Without type information a
- * literal operand, the only one fixed there, is always narrower.
+ * literal operand, the only one rewritten there, is always narrower. A cast type
+ * that is `any` (a name that does not resolve) is assignable to every operand's
+ * and says nothing of the call, so a generic one is taken to be narrower.
  */
 const isNarrowerThanCast = (
   // eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
@@ -202,9 +204,14 @@ const isNarrowerThanCast = (
     return true;
   }
 
-  return !checker.isTypeAssignableTo(
-    checker.getTypeAtLocation(castNode),
-    checker.getTypeAtLocation(operandNode),
+  const castType = checker.getTypeAtLocation(castNode);
+
+  return (
+    (castType.flags & ts.TypeFlags.Any) !== 0 ||
+    !checker.isTypeAssignableTo(
+      castType,
+      checker.getTypeAtLocation(operandNode),
+    )
   );
 };
 
@@ -278,8 +285,9 @@ const findTypeVariable = (
  * `ts-type-forge/global` declares: its type carries ts-type-forge's brand
  * marker. A project's own ambient `type Int` with a brand of its own, an enum,
  * or a type that is `any` is not. Without type information, or when the name
- * does not resolve, it is taken to be: the cast is then reported, and fixed only
- * with type information and a number operand.
+ * does not resolve, it is taken to be: the cast is then reported, and its rewrite
+ * suggested only with type information and a number operand
+ * (`isNarrowerThanCast`), or fixed for `Int8` and `Uint8`.
  */
 const isTsTypeForgeGlobal = (
   // eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
@@ -406,8 +414,8 @@ const isNumberType = (
   (type.flags & ts.TypeFlags.Any) === 0 &&
   checker.isTypeAssignableTo(type, checker.getNumberType());
 
-// A literal the brand rejects (`1.5 as Int`) is fixed too, as it is with type
-// information: the fix's run-time check is what the rule is for. Narrower than
+// A literal the brand rejects (`1.5 as Int`) is rewritten too, as it is with
+// type information: the run-time check is what the rule is for. Narrower than
 // what the checker would accept (`1 as const` is a number too): an operand left
 // unfixed is never a fix that does not compile, and the syntax alone is read.
 /**

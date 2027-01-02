@@ -1,18 +1,20 @@
 /**
- * What `prefer-as-int` writes as a fix, compiled, and what it reports without
- * one.
+ * What `prefer-as-int` writes as a fix or a suggestion, compiled, and what it
+ * reports with neither.
  *
  * The rule writes `asInt(x)` only when `x` is typed as a number at every layer
  * of its type wrappers, and reports a cast only when the type it names is
  * ts-data-forge's. It decides both without reading the cast functions'
  * declarations (the fix is usually what adds the import). This file holds that
- * to the real functions: the calls in `fixed` are the `output`s of the rule's
- * tests about the operand's type (`src/rules/prefer-as-int.test.mts`), so
- * `check:types` fails when a cast function stops accepting something the rule
- * fixes, and the `@ts-expect-error` lines show why the rest get no fix, failing
- * when a cast function starts accepting one of them. `reassigned` holds the
- * fixed output of a cast whose call would be typed narrower, which the rule
- * suggests rather than fixes.
+ * to the real functions: the calls in `fixed` and `suggested` are the `output`s
+ * of the rule's tests about the operand's type
+ * (`src/rules/prefer-as-int.test.mts`), so `check:types` fails when a cast
+ * function stops accepting something the rule rewrites, and the
+ * `@ts-expect-error` lines in `notFixed` show why the rest get no rewrite,
+ * failing when a cast function starts accepting one of them. `reassigned` and
+ * `narrowed` show why the calls in `suggested`, which are typed narrower than
+ * the cast, are not fixes; the suggestion `narrowed` takes up is the one rewrite
+ * of those tests that does not compile.
  *
  * The calls are copied here by hand: nothing checks that a new `output` of the
  * rule's tests is among them, until a harness compiles every fixed output of
@@ -21,25 +23,32 @@
  * rule withholds the fix because `any` says nothing of the value.
  */
 
-import { asInt, asSafeInt, asUint32 } from 'ts-data-forge';
-import type { Int, SafeInt, Uint32 } from 'ts-type-forge';
+import { asInt, asInt8, asSafeInt, asUint32 } from 'ts-data-forge';
+import type { Int, Int8, SafeInt, Uint32 } from 'ts-type-forge';
 
-export const fixed = <N extends number>(
+export const fixed = (
   n: number,
   i: Int,
-  union: 1 | 2 | SafeInt,
-  constrained: N,
-  tagged: N & Readonly<{ tag: 1 }>,
-): readonly [Int, Int, Int, Int, Int, Uint32, SafeInt, Uint32, Int, Int, Int] =>
+): readonly [Int, Int, Uint32, SafeInt, Uint32, Int8] =>
   [
     asInt(n),
-    asInt(1),
-    asInt(-1),
-    asInt(1 satisfies number),
     asInt(-1 as number),
     asUint32('a'.length),
     asSafeInt(i),
     asUint32(n satisfies number),
+    asInt8(1),
+  ] as const;
+
+/** The operand's type is narrower than `Int` in part, and so is the call's. */
+export const suggested = <N extends number>(
+  union: 1 | 2 | SafeInt,
+  constrained: N,
+  tagged: N & Readonly<{ tag: 1 }>,
+): readonly Int[] =>
+  [
+    asInt(1),
+    asInt(-1),
+    asInt(1 satisfies number),
     asInt(union),
     asInt(constrained),
     asInt(tagged),
@@ -85,6 +94,16 @@ export const reassigned = (): Int => {
   mut_i = asInt(mut_i + 1);
 
   return mut_i;
+};
+
+/** The same with the suggestion taken: the `let` would take no other `Int`. */
+export const narrowed = (i: Int): readonly Int[] => {
+  const initial = asInt(0);
+
+  // @ts-expect-error a `let` inferred from `initial` is an `Int & 0`
+  const later: typeof initial = i;
+
+  return [initial, later] as const;
 };
 
 /** A local type of the same name, which the rule leaves alone. */
