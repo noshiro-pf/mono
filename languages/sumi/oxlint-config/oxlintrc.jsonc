@@ -74,6 +74,18 @@
     "no-sparse-arrays": "error",
     "no-labels": "error",
     "typescript/no-explicit-any": "error",
+    // An npm package's .d.ts may still say `any`, which no-explicit-any never
+    // reads; these five report the common uses of such a value other than
+    // taking it in as `unknown` (banned-syntax/no-any-value). They do not
+    // report every use: D-64 lists the gaps found so far.
+    "typescript/no-unsafe-argument": "error",
+    "typescript/no-unsafe-assignment": "error",
+    "typescript/no-unsafe-call": "error",
+    "typescript/no-unsafe-member-access": [
+      "error",
+      { "allowOptionalChaining": false },
+    ],
+    "typescript/no-unsafe-return": "error",
     "typescript/ban-ts-comment": "error",
     "typescript/no-unsafe-type-assertion": "error",
     "typescript/restrict-plus-operands": [

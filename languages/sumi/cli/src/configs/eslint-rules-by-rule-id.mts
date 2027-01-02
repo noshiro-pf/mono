@@ -53,6 +53,16 @@ export const eslintRulesByRuleId: ReadonlyMap<string, readonly string[]> =
     ['banned-syntax/no-sparse-array', ['no-sparse-arrays']],
     ['banned-syntax/no-labels', ['no-labels']],
     ['banned-syntax/no-any', ['@typescript-eslint/no-explicit-any']],
+    [
+      'banned-syntax/no-any-value',
+      [
+        '@typescript-eslint/no-unsafe-argument',
+        '@typescript-eslint/no-unsafe-assignment',
+        '@typescript-eslint/no-unsafe-call',
+        '@typescript-eslint/no-unsafe-member-access',
+        '@typescript-eslint/no-unsafe-return',
+      ],
+    ],
     ['banned-syntax/no-ts-ignore', ['@typescript-eslint/ban-ts-comment']],
     [
       'banned-syntax/no-unsafe-type-assertion',

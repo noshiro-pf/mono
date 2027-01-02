@@ -10,6 +10,7 @@
 export const knownRuleIds = [
   'banned-syntax/no-setter',
   'banned-syntax/no-any',
+  'banned-syntax/no-any-value',
   'banned-syntax/no-arguments',
   'banned-syntax/no-bare-number-globals',
   'banned-syntax/no-bitwise',
