@@ -4,7 +4,7 @@ import {
   type TSESLint,
   type TSESTree,
 } from '@typescript-eslint/utils';
-import { asNode, skipTypeWrappers } from 'eslint-rule-forge';
+import { asNode, skipTypeWrappers, typeWrapperLayers } from 'eslint-rule-forge';
 import { Arr } from 'ts-data-forge';
 import type { DeepReadonly } from 'ts-type-forge';
 import * as ts from 'typescript';
@@ -36,8 +36,12 @@ type MessageIds = 'unreturnedPromise';
  * another file is not read here.
  *
  * In the handler's body, outside the functions nested in it, every expression
- * statement whose value is a promise, or may be one, is reported, and so is one
- * that discards a promise with `void`. A promise returned, or awaited, is not.
+ * statement whose value is a promise, or may be one, is reported. So is a
+ * promise discarded with `void`, in a statement or in what the handler returns:
+ * `() => void run()` returns `undefined`. A promise returned, or awaited, is
+ * not. Nor is one assigned (`mut_task = run();`), which may be awaited later:
+ * like one a `const` holds, it is not followed, so one overwritten or never
+ * read is missed. So is an array of promises (`void users.map(notify)`).
  */
 export const noUnreturnedPromiseInCloudFunction: TSESLint.RuleModule<
   MessageIds,
@@ -184,27 +188,58 @@ export const noUnreturnedPromiseInCloudFunction: TSESLint.RuleModule<
       );
     };
 
+    /** Whether an expression discards, with `void`, a promise left running. */
+    const voidsPromise = (
+      expression: DeepReadonly<TSESTree.Expression>,
+    ): boolean =>
+      valuesOf(expression).some((value) => {
+        const inner = skipTypeWrappers(asNode(value));
+
+        return isVoid(inner) && leavesPromise(inner.argument);
+      });
+
+    /**
+     * Whether an expression whose value nothing uses leaves a promise running.
+     * An assignment is taken not to: what it assigns to may be awaited later.
+     */
+    const leavesPromise = (
+      expression: DeepReadonly<TSESTree.Expression>,
+    ): boolean => {
+      const values = valuesOf(expression);
+
+      const unassigned = values.filter(
+        (value) =>
+          skipTypeWrappers(asNode(value)).type !==
+          AST_NODE_TYPES.AssignmentExpression,
+      );
+
+      // A wrapper around the branches may alone say that they are promises.
+      const judged =
+        unassigned.length === values.length
+          ? Arr.toUnshifted(expression)(unassigned)
+          : unassigned;
+
+      return (
+        voidsPromise(expression) ||
+        judged
+          .flatMap((value) => typeWrapperLayers(asNode(value)))
+          .some(isThenable)
+      );
+    };
+
     const reportUnreturned = (fn: DeepReadonly<FunctionNode>): void => {
-      if (fn.body.type !== AST_NODE_TYPES.BlockStatement) {
-        // An expression body is what the function returns.
-        return;
-      }
+      const unreturned = [
+        ...statementsOf(fn.body)
+          .map(({ expression }) => expression)
+          .filter(leavesPromise),
+        ...returnedValuesOf(fn).filter(voidsPromise),
+      ] as const;
 
-      for (const statement of statementsOf(fn.body)) {
-        const expression = statement.expression;
-
-        const discarded =
-          expression.type === AST_NODE_TYPES.UnaryExpression &&
-          expression.operator === 'void'
-            ? expression.argument
-            : expression;
-
-        if (isThenable(discarded)) {
-          context.report({
-            node: asNode(expression),
-            messageId: 'unreturnedPromise',
-          });
-        }
+      for (const expression of unreturned) {
+        context.report({
+          node: asNode(expression),
+          messageId: 'unreturnedPromise',
+        });
       }
     };
 
@@ -246,6 +281,36 @@ type FunctionNode =
   | TSESTree.ArrowFunctionExpression
   | TSESTree.FunctionDeclaration
   | TSESTree.FunctionExpression;
+
+const isVoid = (
+  node: DeepReadonly<TSESTree.Node>,
+): node is DeepReadonly<TSESTree.UnaryExpression> =>
+  node.type === AST_NODE_TYPES.UnaryExpression && node.operator === 'void';
+
+/**
+ * The expressions an expression's value may be: the branches of a conditional,
+ * the operands of a logical one, and otherwise itself. The left of `&&` is left
+ * out, since it is there to be tested; `strict-boolean-expressions` reports a
+ * promise started there.
+ */
+const valuesOf = (
+  expression: DeepReadonly<TSESTree.Expression>,
+): readonly DeepReadonly<TSESTree.Expression>[] => {
+  const node = skipTypeWrappers(asNode(expression));
+
+  if (node.type === AST_NODE_TYPES.ConditionalExpression) {
+    return [...valuesOf(node.consequent), ...valuesOf(node.alternate)];
+  }
+
+  if (node.type === AST_NODE_TYPES.LogicalExpression) {
+    return [
+      ...(node.operator === '&&' ? [] : valuesOf(node.left)),
+      ...valuesOf(node.right),
+    ];
+  }
+
+  return [expression];
+};
 
 const isFirebaseFunctionsSpecifier = (specifier: string): boolean =>
   specifier === 'firebase-functions' ||
@@ -324,13 +389,12 @@ const returnStatementsOf = (
   );
 
 /**
- * What a function returns that may itself be a function: the body of an arrow
- * with an expression body, and the argument of each `return` outside the
- * functions nested in it.
+ * Every expression a function returns: the body of an arrow with an expression
+ * body, and the argument of each `return` outside the functions nested in it.
  */
 const returnedValuesOf = (
   node: DeepReadonly<TSESTree.Node>,
-): readonly DeepReadonly<TSESTree.Node>[] => {
+): readonly DeepReadonly<TSESTree.Expression>[] => {
   if (
     node.type !== AST_NODE_TYPES.ArrowFunctionExpression &&
     node.type !== AST_NODE_TYPES.FunctionExpression &&
