@@ -20,14 +20,17 @@ import {
  * - An event made signed out is checked for anyone, at most
  *   {@link emailCheckLimit} times per {@link emailCheckWindowMillis} for the
  *   event; a check over that is refused with `resource-exhausted`.
- * - An event that does not exist, or has no email, is `'ng'`, as an email that
- *   does not match.
+ * - An event with no email stored is `'noEmail'` to whoever it is checked for:
+ *   its notifications were turned on and the write of the email after that
+ *   failed. No email would match, so the edit page opens without one, or no one
+ *   could ever edit the event again.
+ * - An event that does not exist is `'ng'`, as an email that does not match.
  */
 export const verifyEmailImpl = async (
   { eventId, email }: VerifyEmailPayload,
   callerUid: string | undefined,
   deps: VerifyEmailDeps,
-): Promise<'ng' | 'ok'> => {
+): Promise<'ng' | 'noEmail' | 'ok'> => {
   const authorId = await deps.readAuthorId(eventId);
 
   if (authorId === undefined) {
@@ -53,8 +56,7 @@ export const verifyEmailImpl = async (
 
   const expected = await deps.readEmail(eventId);
 
-  // An event with no email matches none, not the empty one.
-  return expected !== '' && expected === email ? 'ok' : 'ng';
+  return expected === '' ? 'noEmail' : expected === email ? 'ok' : 'ng';
 };
 
 /**

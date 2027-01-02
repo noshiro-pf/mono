@@ -1,7 +1,7 @@
 import { EventSchedule, NotificationSettings } from 'event-schedule-app-shared';
 import { createState } from 'synstate';
 import { createMemoryBrowser } from 'synstate-router';
-import { Optional, Result } from 'ts-data-forge';
+import { Arr, Optional, Result } from 'ts-data-forge';
 import { DateUtils } from 'ts-fortress-types';
 import { answerIconsInitialValue, routes } from '../../constants/index.mjs';
 import { createAppRouter, type AppRouter } from '../router-store.mjs';
@@ -190,6 +190,23 @@ describe(createEditEventScheduleStore, () => {
     ]);
 
     assert.strictEqual(browser.url().pathname, '/event/abc/edit/');
+  });
+
+  test('an event whose email was never stored can be saved as it is, to store it', async () => {
+    const { store, calls } = setup();
+
+    store.setEmailVerified('abc', '');
+
+    store.setEventSchedule(withNotifications, '');
+
+    assert.isFalse(Optional.unwrap(store.hasNoChanges$.getSnapshot()));
+
+    await store.onEditEventClickPromise();
+
+    assert.deepStrictEqual(Arr.take(calls, 2), [
+      `update abc ${withNotifications.title} bob`,
+      'setAuthorsEmail abc bob@example.com',
+    ]);
   });
 
   test('an email confirmed on one event is not taken for the next one', () => {

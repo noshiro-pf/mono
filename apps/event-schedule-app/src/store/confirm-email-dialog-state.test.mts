@@ -2,13 +2,17 @@ import { EventSchedule, NotificationSettings } from 'event-schedule-app-shared';
 import { createState } from 'synstate';
 import { createMemoryBrowser } from 'synstate-router';
 import { Optional, Result } from 'ts-data-forge';
+import type { VerifyEmailAnswer } from '../api/index.mjs';
 import { dict, routes } from '../constants/index.mjs';
 import {
   createConfirmEmailDialogStore,
   verifyEmailErrorMessage,
   type ConfirmEmailDialog,
 } from './confirm-email-dialog-state.mjs';
-import { createEditEventScheduleStore } from './create-event-schedule-page/index.mjs';
+import {
+  createEditEventScheduleStore,
+  type EditEventSchedule,
+} from './create-event-schedule-page/index.mjs';
 import { createAppRouter, type AppRouter } from './router-store.mjs';
 
 describe(createConfirmEmailDialogStore, () => {
@@ -50,6 +54,27 @@ describe(createConfirmEmailDialogStore, () => {
     );
 
     assert.deepStrictEqual(verified, []);
+  });
+
+  test('closes for an event with no email stored, which saving then stores', async () => {
+    const { store, verified, toasts, editEventSchedule } = setup('noEmail');
+
+    store.inputEmailHandler('bob@example.com');
+
+    store.enterClickHandler();
+
+    await settle();
+
+    assert.isFalse(Optional.unwrap(store.isOpen$.getSnapshot()));
+
+    assert.deepStrictEqual(verified, ['abc:']);
+
+    assert.strictEqual(toasts.count, 1);
+
+    assert.strictEqual(
+      Optional.unwrap(editEventSchedule.emailVerified$.getSnapshot()),
+      '',
+    );
   });
 
   test('says so when the check fails', async () => {
@@ -167,6 +192,7 @@ type Setup = Readonly<{
   router: AppRouter;
   verified: readonly string[];
   toasts: Readonly<{ count: number }>;
+  editEventSchedule: EditEventSchedule;
 }>;
 
 /** A toaster that only counts what it is asked to show. */
@@ -194,7 +220,7 @@ describe(verifyEmailErrorMessage, () => {
 });
 
 const setup = (
-  answer: 'fails' | 'ng' | 'ok',
+  answer: 'fails' | VerifyEmailAnswer,
   options?: Readonly<{ notifications?: boolean }>,
 ): Setup => {
   const browser = createMemoryBrowser('https://example.com/event/abc/');
@@ -268,6 +294,7 @@ const setup = (
     router,
     verified: mut_verified,
     toasts: mut_toasts,
+    editEventSchedule,
   } as const;
 };
 
