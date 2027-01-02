@@ -11,7 +11,7 @@ export const verifyEmail = ({ fbFunctions }: FirebaseHandles) => {
     email: string,
   ): Promise<
     Result<
-      'ng' | 'ok',
+      VerifyEmailAnswer,
       Readonly<{
         type: VerifyEmailErrorType;
         message: string;
@@ -59,16 +59,22 @@ export const verifyEmail = ({ fbFunctions }: FirebaseHandles) => {
 
       const response = result.value.data;
 
-      if (response === 'ok' || response === 'ng') {
-        return Result.ok<'ng' | 'ok'>(response);
+      if (response === 'ok' || response === 'ng' || response === 'noEmail') {
+        return Result.ok<VerifyEmailAnswer>(response);
       }
 
       return Result.err({
         type: 'type-error' as const,
-        message: "response should be 'ok' or 'ng'.",
+        message: "response should be 'ok', 'ng' or 'noEmail'.",
       });
     });
 };
+
+/**
+ * Whether the email matches the one stored for the event, or `'noEmail'` when
+ * none is stored.
+ */
+export type VerifyEmailAnswer = 'ng' | 'noEmail' | 'ok';
 
 export type VerifyEmailErrorType =
   | 'not-found'

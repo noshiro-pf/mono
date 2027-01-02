@@ -146,6 +146,22 @@ export const createConfirmEmailDialogStore = (
         });
 
         break;
+
+      // Nothing to confirm: the form opens with no email, so that the account's
+      // reads as a change and saving stores it, or the notifications can be
+      // turned off.
+      case 'noEmail':
+        dispatch({ type: 'done' });
+
+        deps.editEventSchedule.setEmailVerified(eventId, '');
+
+        showToast({
+          toast: deps.toast,
+          message: dc.noEmail,
+          intent: 'warning',
+        });
+
+        break;
     }
   };
 

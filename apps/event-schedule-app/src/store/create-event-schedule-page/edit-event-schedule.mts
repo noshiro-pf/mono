@@ -70,8 +70,8 @@ export const createEditEventScheduleStore = (
     startVisit();
   });
 
-  // The author email confirmed in the dialog, with the event it was confirmed
-  // for. The store outlives the page, so it is forgotten when the edit page is
+  // The author email confirmed in the dialog (`''` when the event has none
+  // stored), with the event it was confirmed for. The store outlives the page, so it is forgotten when the edit page is
   // left, and read only on the page of that event: an event without
   // notifications never asks, so nothing else would replace it.
   const [verified$, setVerified] = createReducerWithActions(
@@ -314,7 +314,10 @@ export type EditEventSchedule = Readonly<{
   diff$: InitializedObservable<EventSettingsPageDiffResult>;
   hasDeletedDatetimeChanges$: InitializedObservable<boolean>;
   hasNoChanges$: InitializedObservable<boolean>;
-  /** The author email confirmed for the event whose edit page is open. */
+  /**
+   * The author email confirmed for the event whose edit page is open, `''` when
+   * the event has none stored.
+   */
   emailVerified$: InitializedObservable<string | undefined>;
   /** Records `email` as confirmed for event `eventId`. */
   setEmailVerified: (eventId: string, email: string) => void;

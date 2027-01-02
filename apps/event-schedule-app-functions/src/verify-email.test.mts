@@ -84,14 +84,30 @@ describe(verifyEmailImpl, () => {
     assert.deepStrictEqual(deps.calls, []);
   });
 
-  test('answers ng for an event with no email, the empty email included', async () => {
-    const deps = fakeDeps({ authorId: null, email: '' });
+  test.each([
+    { name: 'made signed in', authorId: 'bob', callerUid: 'bob' },
+    { name: 'made signed out', authorId: null, callerUid: 'bob' },
+    {
+      name: 'made signed out, to a signed-out caller,',
+      authorId: null,
+      callerUid: undefined,
+    },
+  ] as const)(
+    'says that an event $name has no email, the empty email included',
+    async ({ authorId, callerUid }) => {
+      const deps = fakeDeps({ authorId, email: '' });
 
-    assert.strictEqual(
-      await verifyEmailImpl({ ...payload, email: '' }, undefined, deps),
-      'ng',
-    );
-  });
+      assert.strictEqual(
+        await verifyEmailImpl(payload, callerUid, deps),
+        'noEmail',
+      );
+
+      assert.strictEqual(
+        await verifyEmailImpl({ ...payload, email: '' }, callerUid, deps),
+        'noEmail',
+      );
+    },
+  );
 
   test('answers ng for an event that does not exist', async () => {
     const deps = fakeDeps({ authorId: undefined });
