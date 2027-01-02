@@ -6,6 +6,9 @@ export default defineViteConfig({
   packageRoot: path.resolve(import.meta.dirname, '..'),
   coverage: {
     include: ['src/**/*.mts'],
+    // The entry point (src/cmd/start.mts) only wires the modules together, as
+    // the index.mts it replaced did, which the default exclude left out.
+    exclude: ['**/index.mts', 'src/cmd/start.mts', 'src/**/*.test.mts'],
   },
   node: {
     // No in-source tests: `scripts/build.mts` transpiles `src/` with esbuild,

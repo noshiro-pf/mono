@@ -11,7 +11,7 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "plugins": ["eslint", "typescript", "unicorn", "import"],
-  "jsPlugins": ["./dist/plugin/index.mjs"],
+  "jsPlugins": ["./dist/plugin/plugin.mjs"],
   "options": {
     "typeAware": true,
     // oxlint reads `eslint-disable*` comments by default and matches them by

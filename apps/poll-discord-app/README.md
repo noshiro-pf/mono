@@ -106,7 +106,7 @@ names one. `dotenv-example` lists what is expected.
 
 ```sh
 pnpm run build   # transpile src/ to build/ with esbuild; no type check
-pnpm run start   # node ./build/index.mjs
+pnpm run start   # node ./build/cmd/start.mjs
 ```
 
 `build` does not type-check; `pnpm run check:types` does.

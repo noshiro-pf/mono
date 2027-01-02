@@ -12,7 +12,7 @@ import {
  * secret unchanged, so the shape is still `{ gmail: { … } }`.
  *
  * A secret is readable only while a function bound to it runs (`runWith({
- * secrets })` in `index.mts`), not when the module loads — deploy loads it to
+ * secrets })` in `main.mts`), not when the module loads — deploy loads it to
  * discover the functions — so it is read on each call rather than once here.
  */
 export const runtimeConfig = defineJsonSecret<unknown>('RUNTIME_CONFIG');

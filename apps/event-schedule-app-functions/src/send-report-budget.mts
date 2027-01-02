@@ -5,8 +5,8 @@
  * one that returns `false` does not.
  *
  * The count is held in this instance's memory, so it bounds the whole function
- * only while a single instance serves it (`maxInstances: 1` in `index.mts`),
- * and it starts over when the instance does.
+ * only while a single instance serves it (`maxInstances: 1` in `main.mts`), and
+ * it starts over when the instance does.
  */
 import { Arr } from 'ts-data-forge';
 

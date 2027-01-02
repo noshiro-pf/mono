@@ -28,8 +28,8 @@ export default [
   },
   {
     // The plugin entry is what oxlint's `jsPlugins` loads: a default export
-    // is the plugin protocol, and it is not a barrel.
-    files: ['src/plugin/index.mts'],
+    // is the plugin protocol.
+    files: ['src/plugin/plugin.mts'],
     rules: defineKnownRules({
       'import-x/no-default-export': 'off',
     }),

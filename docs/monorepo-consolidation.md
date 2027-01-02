@@ -560,6 +560,8 @@ newMessage` が `newMessage` だけになっていた。discord.js 14.27 の型�
       barrel で上書きしてプログラムを消す。`gi:src` の `--exclude index.mts` は
       「index.mts を export 対象から外す」であって「index.mts を書かない」では
       ないため効かない
+      （後に、エントリポイントを `src/cmd/start.mts` に移し、`gen:index:src`（`gi:src` の今の名前）に
+      `--exclude 'cmd/*' --min-depth 1` を付けて解消した）
         - **ついでに `src/assets/index.mts` を新規に作る。** 中身は
           `export {};` だけ — このディレクトリにあるのは `.png` と `.jpg` で、
           `--target-ext .mts` に一致するファイルが 1 つも無いためである。
