@@ -1,5 +1,9 @@
 import type { TSESLint } from '@typescript-eslint/utils';
 import {
+  STRICT_OR_RELAXED_ALTERNATIVES,
+  type ReservedTypeName,
+} from './constants.mjs';
+import {
   DEFAULT_IMPORT_STYLE,
   IMPORT_STYLE_SCHEMA_PROPERTY,
 } from './import-style.mjs';
@@ -27,12 +31,10 @@ type MessageIds = 'useStrictOrRelaxed' | 'replaceWith';
  * that is not provably part of the union, a key set computed from a still
  * deferred type parameter).
  */
-const ALTERNATIVES: StdTypeAlternatives = new Map<string, readonly string[]>([
-  ['Exclude', ['StrictExclude', 'RelaxedExclude']],
-  ['Extract', ['StrictExtract', 'RelaxedExtract']],
-  ['Omit', ['StrictOmit', 'RelaxedOmit']],
-  ['Pick', ['StrictPick', 'RelaxedPick']],
-]);
+const ALTERNATIVES: StdTypeAlternatives = new Map<
+  string,
+  readonly ReservedTypeName[]
+>(STRICT_OR_RELAXED_ALTERNATIVES);
 
 export const preferStrictOrRelaxedUtilityType: TSESLint.RuleModule<
   MessageIds,

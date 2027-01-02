@@ -1,5 +1,6 @@
 import type { TSESLint, TSESTree } from '@typescript-eslint/utils';
 import { Arr } from 'ts-data-forge';
+import type { ReservedTypeName } from './constants.mjs';
 import { resolveTypeName, type ImportStyle } from './import-style.mjs';
 import { buildTypeImportFix } from './import-utils.mjs';
 
@@ -8,7 +9,7 @@ import { buildTypeImportFix } from './import-utils.mjs';
 /** One deterministic replacement of a type node by a named ts-type-forge type. */
 export type TypeRewrite = Readonly<{
   node: TSESTree.Node;
-  canonicalName: string;
+  canonicalName: ReservedTypeName;
   /** Text inside the `<...>` of the replacement, e.g. `'2, string'`. */
   typeArgs: string;
 }>;
@@ -35,13 +36,12 @@ export const reportTypeRewrites = <MessageIds extends string>(
     for (const rewrite of rewrites) {
       const target = resolveTypeName(
         sourceCode,
-        rewrite.node,
         rewrite.canonicalName,
         importStyle,
       );
 
-      // The name is bound to something else where the rewrite writes it, so it
-      // would resolve to the wrong declaration.
+      // The name is bound to something else in this file, so the rewrite could
+      // resolve to the wrong declaration (`no-reserved-type-name` reports it).
       if (target !== undefined) {
         yield { rewrite, target };
       }

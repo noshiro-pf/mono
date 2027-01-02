@@ -304,6 +304,29 @@ describe('prefer-strict-or-relaxed-utility-type', () => {
           ],
         },
         {
+          name: 'drops the suggestion whose target name another declaration of the file binds',
+          code: dedent`
+            function g<StrictOmit>() {}
+            type A = Omit<{ a: 1; b: 2 }, 'a'>;
+          `,
+          errors: [
+            {
+              messageId: 'useStrictOrRelaxed',
+              suggestions: [
+                {
+                  messageId: 'replaceWith',
+                  data: { name: 'Omit', replacement: 'RelaxedOmit' },
+                  output: dedent`
+                    import { type RelaxedOmit } from 'ts-type-forge';
+                    function g<StrictOmit>() {}
+                    type A = RelaxedOmit<{ a: 1; b: 2 }, 'a'>;
+                  `,
+                },
+              ],
+            },
+          ],
+        },
+        {
           name: 'reports every occurrence, nesting included',
           code: "type A = Pick<{ a: 1; b: 2 }, Exclude<'a' | 'b', 'b'>>;",
           errors: [

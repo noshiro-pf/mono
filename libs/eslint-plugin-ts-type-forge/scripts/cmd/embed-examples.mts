@@ -18,7 +18,8 @@ const documents = [
       '06-prefer-strict-or-relaxed-utility-type.mts',
       '07-prefer-readonly-or-mutable-record.mts',
       '08-no-side-effect-import.mts',
-      '09-rule-options.mts',
+      '09-no-reserved-type-name.mts',
+      '10-rule-options.mts',
     ],
   },
 ] as const;

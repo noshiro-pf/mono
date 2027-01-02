@@ -80,6 +80,13 @@ describe('prefer-canonical-mutable-record', () => {
         `,
       },
       {
+        name: 'stays silent where another declaration of the file binds `MutableRecord`',
+        code: dedent`
+          function g<MutableRecord>() {}
+          type A = Mutable<Record<string, number>>;
+        `,
+      },
+      {
         name: 'stays silent where a type parameter shadows the imported `MutableRecord`',
         code: dedent`
           import { type MutableRecord } from 'ts-type-forge';

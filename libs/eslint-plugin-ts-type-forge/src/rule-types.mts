@@ -22,6 +22,23 @@ type RuleOptionsOf<Name extends keyof typeof tsTypeForgeRules> =
     : never;
 
 /**
+ * @description Forbid binding a ts-type-forge type name that the fixes of this plugin write (`MutableRecord`, `StrictOmit`, `NonEmptyTuple`, …) to anything but that ts-type-forge export.
+ *
+ *  ```md
+ *  | key        | value   |
+ *  | :--------- | :------ |
+ *  | type       | problem |
+ *  | deprecated | false   |
+ *  | fixable    | false   |
+ *  ```
+ *
+ * @internal Reached by indexing the rules record by the rule's name.
+ */
+namespace NoReservedTypeName {
+  export type RuleEntry = Linter.StringSeverity;
+}
+
+/**
  * @description Remove a side-effect-only `import 'ts-type-forge';`, which binds no name and has no runtime entry point to resolve to. `ts-type-forge/global` is left alone.
  *
  *  ```md
@@ -222,6 +239,7 @@ namespace PreferStrictOrRelaxedUtilityType {
 }
 
 export type EslintTsTypeForgeRules = Readonly<{
+  'ts-type-forge/no-reserved-type-name': NoReservedTypeName.RuleEntry;
   'ts-type-forge/no-side-effect-import': NoSideEffectImport.RuleEntry;
   'ts-type-forge/prefer-canonical-length-constrained-tuple': PreferCanonicalLengthConstrainedTuple.RuleEntry;
   'ts-type-forge/prefer-canonical-mutable-record': PreferCanonicalMutableRecord.RuleEntry;
