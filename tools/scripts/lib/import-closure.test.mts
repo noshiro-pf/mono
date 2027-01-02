@@ -179,10 +179,19 @@ describe(cachedModuleReader, () => {
 
     const text = "import './b.mjs';";
 
-    assert.strictEqual(importsOf(text), importsOf(text));
+    assert.strictEqual(importsOf(text, 'a.mts'), importsOf(text, 'a.mts'));
 
-    assert.deepStrictEqual(importsOf(text), ['./b.mjs']);
+    assert.deepStrictEqual(importsOf(text, 'a.mts'), ['./b.mjs']);
 
-    assert.deepStrictEqual(importsOf("import './c.mjs';"), ['./c.mjs']);
+    assert.deepStrictEqual(importsOf("import './c.mjs';", 'a.mts'), [
+      './c.mjs',
+    ]);
+
+    // `<any>` is a type assertion in one and an element in the other.
+    const asserted = "const a = <any>import('./d.mjs');";
+
+    assert.deepStrictEqual(importsOf(asserted, 'a.mts'), ['./d.mjs']);
+
+    assert.deepStrictEqual(importsOf(asserted, 'a.tsx'), []);
   });
 });

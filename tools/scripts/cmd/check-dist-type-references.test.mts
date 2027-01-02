@@ -36,11 +36,13 @@ describe(findUndeclaredTypeReferences, () => {
           "import type { A } from './a.mjs';",
           "export * from './b.mjs';",
           "export declare const c: import('./c.mjs').C;",
+          "export * as D from './d.mjs';",
         ].join('\n'),
         'dist/a.d.mts': '/// <reference types="node" />\nexport type A = 1;',
         'dist/b.d.mts': '/// <reference types="jest" />\nexport type B = 1;',
         'dist/c.d.mts':
           '/// <reference types="@scope/env" />\nexport type C = 1;',
+        'dist/d.d.mts': '/// <reference types="bun" />\nexport type D = 1;',
       },
     });
 
@@ -48,6 +50,7 @@ describe(findUndeclaredTypeReferences, () => {
       { file: 'dist/a.d.mts', reference: 'node' },
       { file: 'dist/b.d.mts', reference: 'jest' },
       { file: 'dist/c.d.mts', reference: '@scope/env' },
+      { file: 'dist/d.d.mts', reference: 'bun' },
     ]);
   });
 
