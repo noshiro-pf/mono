@@ -33,6 +33,9 @@ npx ts-codemod -t append-as-const -t convert-to-readonly 'src/**/*.mts'
 npx ts-codemod -t convert-to-readonly --diff-from origin/main 'src/**/*.mts'
 ```
 
+Run a formatter afterwards, before linting: what a transformer rewrites may
+carry redundant parentheses, which it leaves for the formatter to take off.
+
 Each file is checked on its own unless `--project` (`-p`) names a
 `tsconfig.json`: then every file is checked as part of that project, so that a
 type imported from another module resolves.

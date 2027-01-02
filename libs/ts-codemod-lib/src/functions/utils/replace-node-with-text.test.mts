@@ -63,8 +63,6 @@ describe(replaceNodeWithText, () => {
     { name: 'a text with a trailing space', newNodeText: 'Bar ' },
     { name: 'a text with a string literal', newNodeText: '\'a\' | "b"' },
     { name: 'a text with a line comment', newNodeText: 'Bar /* c */' },
-    { name: 'a multi-line text', newNodeText: '{\n  a: number;\n}' },
-    { name: 'a CRLF text', newNodeText: '{\r\n  a: number;\r\n}' },
   ])('writes the text replaceWithText writes: $name', ({ newNodeText }) => {
     const { actual, expected } = replaceBothWays(
       indentedSource,
@@ -73,6 +71,38 @@ describe(replaceNodeWithText, () => {
     );
 
     expect(actual).toBe(expected);
+  });
+
+  test.each([
+    { name: 'a multi-line text', newNodeText: '{\n  a: number;\n}' },
+    {
+      name: 'a multi-line text with the indentation of the file',
+      newNodeText: '{\n        a: number;\n      }',
+    },
+    {
+      name: 'a multi-line text with a template literal and comments',
+      newNodeText: '/* a\n b */ `c\n` // d\n | Bar',
+    },
+  ])('writes the text as given, unindented: $name', ({ newNodeText }) => {
+    const { actual } = replaceBothWays(indentedSource, 'Foo', newNodeText);
+
+    assert.strictEqual(
+      actual,
+      indentedSource.replace('Foo', () => newNodeText),
+    );
+  });
+
+  test('writes the line breaks of the file', () => {
+    const { actual } = replaceBothWays(
+      'type A = {\r\n  a: Foo;\r\n};\r\n',
+      'Foo',
+      '// a\n{\r\n  b: 1;\n}',
+    );
+
+    assert.strictEqual(
+      actual,
+      'type A = {\r\n  a: // a\r\n{\r\n  b: 1;\r\n};\r\n};\r\n',
+    );
   });
 
   test('returns the node that took the place of the replaced one', () => {

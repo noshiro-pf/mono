@@ -480,18 +480,19 @@ const transformedCode = transformSourceCode(originalCode, isTsx, [
     replaceAnyWithUnknownTransformer(),
 ]);
 
+// A formatter such as Prettier then takes off the redundant parentheses
 const expected = dedent`
   import type { UnknownRecord } from 'ts-type-forge';
 
   export type A = Readonly<{
     name?: string;
-    point: (readonly [x: number, y: number, z?: number]);
+    point: ((readonly [x: number, y: number, z?: number]));
     meta: Readonly<{
-        description?: string;
-        tags: (readonly string[]);
-        attributes: UnknownRecord;
-        data?: unknown;
-      }>;
+      description?: string;
+      tags: ((readonly string[]));
+      attributes: UnknownRecord;
+      data?: unknown;
+    }>;
   }>;
 
   export const obj = {
@@ -593,6 +594,8 @@ for await (const filePath of fs.glob('path/to/src/**/*.{mts,tsx}')) {
 ```
 
 ## Notes
+
+- Run a formatter on the output. The transformers replace parts of the source text, to keep its comments and the code they do not change, and write parentheses wherever they might be needed rather than work out where they are not. Taking off the redundant ones, and the layout of what was rewritten, is left to a formatter such as Prettier.
 
 - Types within JSDoc comments are not transformed.
 

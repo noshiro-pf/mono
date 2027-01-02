@@ -14,6 +14,9 @@
   （`eslint-plugin-synstate` の `no-write-during-propagation` など）、
   コンパイラ API で解析する `tools/` や `scripts/` のスクリプト
 
+`ts-codemod-lib` の変換が何を出力するか（括弧、コメント、整形）は
+[`writing-codemods.md`](./writing-codemods.md) にある。
+
 どれも**すり抜けても何も失敗しない**種類の誤りである。報告されるべきコードが黙って
 通るか、修正がコードの意味を黙って変える。テストが通っていても、そのケースを
 書いていなければ見つからない。

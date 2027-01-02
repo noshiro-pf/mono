@@ -232,8 +232,8 @@ describe(convertInterfaceToTypeTransformer, () => {
       dedent`
         namespace MyNamespace {
           export type User = {
-              name: string;
-            };
+          name: string;
+        };
         }
       `,
     );

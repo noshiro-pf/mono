@@ -116,14 +116,12 @@ describe('convertToReadonlyTransformer imports the ReadonlyRecord it writes', ()
     expect(output).not.toMatch(/[^\r]\n/u);
   });
 
-  test('a name merged into a multi-line import takes its own CRLF line', () => {
-    // Only the import is pinned: how the union below it is reprinted is #3259.
-    expect(
+  test('a name merged into a multi-line import adds no LF to a CRLF file', () => {
+    assert.strictEqual(
       transform(
         "import type {\r\n  DeepReadonly,\r\n} from 'ts-type-forge';\r\nexport type Foo = DeepReadonly<{ a: 1 }> | Record<string, number>;\r\n",
       ),
-    ).toMatch(
-      /^import type \{\r\n {2}DeepReadonly,\r\n {2}ReadonlyRecord,\r\n\} from 'ts-type-forge';\r\n/u,
+      "import type { ReadonlyRecord,\r\n  DeepReadonly,\r\n} from 'ts-type-forge';\r\nexport type Foo = DeepReadonly<{ a: 1 }> | ReadonlyRecord<string, number>;\r\n",
     );
   });
 
@@ -335,7 +333,7 @@ describe('convertToReadonlyTransformer imports the ReadonlyRecord it writes', ()
         export type Foo = DeepReadonly<Record<string, number[]>> | Record<string, number>;
       `,
       expected: dedent`
-        import type { DeepReadonly, ReadonlyRecord } from 'ts-type-forge';
+        import type { ReadonlyRecord, DeepReadonly } from 'ts-type-forge';
         export type Foo = DeepReadonly<Record<string, number[]>> | ReadonlyRecord<string, number>;
       `,
     },
@@ -346,7 +344,7 @@ describe('convertToReadonlyTransformer imports the ReadonlyRecord it writes', ()
         export type Foo = DeepReadonly<Record<string, number[]>> | Record<string, number>;
       `,
       expected: dedent`
-        import { type DeepReadonly, type ReadonlyRecord } from 'ts-type-forge';
+        import { type ReadonlyRecord, type DeepReadonly } from 'ts-type-forge';
         export type Foo = DeepReadonly<Record<string, number[]>> | ReadonlyRecord<string, number>;
       `,
     },
@@ -369,7 +367,7 @@ describe('convertToReadonlyTransformer imports the ReadonlyRecord it writes', ()
         export type Foo = RR<string, number> | Record<string, number>;
       `,
       expected: dedent`
-        import type { ReadonlyRecord as RR, ReadonlyRecord } from 'ts-type-forge';
+        import type { ReadonlyRecord, ReadonlyRecord as RR } from 'ts-type-forge';
         export type Foo = RR<string, number> | ReadonlyRecord<string, number>;
       `,
     },

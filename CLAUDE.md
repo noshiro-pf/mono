@@ -537,6 +537,10 @@ the pattern it looks for, or vouches for a type the value does not have, and
 nothing fails. Read `docs/writing-lint-rules.md`, which says how, which tests to
 write and which plugin a rule goes in, before writing or changing one.
 
+A codemod leaves layout to the formatter: it adds parentheses wherever they may
+be needed, and never code that works out where they are not. Read
+`docs/writing-codemods.md` before writing, changing or reviewing one.
+
 ## Libraries
 
 - **ts-type-forge**: import `DeepReadonly`, `ReadonlyRecord` etc. from it; a

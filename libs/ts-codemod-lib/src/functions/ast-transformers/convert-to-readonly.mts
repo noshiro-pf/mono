@@ -3,9 +3,7 @@ import {
   expectType,
   ISet,
   isRecord,
-  isString,
   mapNullable,
-  match,
   pipe,
 } from 'ts-data-forge';
 import * as tsm from 'ts-morph';
@@ -29,9 +27,6 @@ import {
   isReadonlyTupleTypeNode,
   isReadonlyTypeReferenceNode,
   removeParentheses,
-  shouldAvoidParenthesesForReadonly,
-  wrapWithParentheses,
-  type ReadonlyTypeReferenceNode,
 } from '../functions/index.mjs';
 import {
   ensureTsTypeForgeTypeImport,
@@ -98,10 +93,23 @@ export const convertToReadonlyTransformer = (
     recordStyle: options?.recordStyle ?? 'ReadonlyRecord',
     importStyle: options?.importStyle ?? 'named',
     debugPrint: options?.debug === true ? console.debug : () => {},
-    replaceNode:
-      options?.debug === true
-        ? replaceNodeWithDebugPrint
-        : (node, newNodeText) => replaceNodeWithText(node, newNodeText),
+    replaceNode: (node, newNodeText) => {
+      const replaceNode =
+        options?.debug === true
+          ? replaceNodeWithDebugPrint
+          : replaceNodeWithText;
+
+      const parent = node.getParent();
+
+      // One pair the author wrote may not do. See `inParentheses`.
+      replaceNode(
+        node,
+        parent?.isKind(tsm.SyntaxKind.ParenthesizedType) === true &&
+          !parent.getParent().isKind(tsm.SyntaxKind.ParenthesizedType)
+          ? (`(${newNodeText})` as const)
+          : newNodeText,
+      );
+    },
   } as const;
 
   return {
@@ -542,7 +550,8 @@ const transformNode = (
 
   if (node.isKind(tsm.SyntaxKind.ParenthesizedType)) {
     // NOTE: readonlyContext を不変のままバケツリレーさせるためにこのケースも必要
-    transformParenthesizedTypeNode(node, readonlyContext, options);
+    // The parentheses stay, redundant or not: a formatter takes them off.
+    transformNode(node.getTypeNode(), readonlyContext, options);
 
     return;
   }
@@ -568,8 +577,9 @@ const readonlyRecordText = (
 
 /**
  * The comments in `[from, to)` of a source file, each followed by what keeps
- * the next token off it, and nothing else in that range — no whitespace, and no
- * token such as a separator or a parenthesis.
+ * the next token off it, and nothing else in that range — no token such as a
+ * separator or a parenthesis, and no whitespace but the line break in front of a
+ * comment that starts a line, which a `// transformer-ignore-next-line` needs.
  */
 const commentsBetween = (
   // eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
@@ -593,6 +603,8 @@ const commentsBetween = (
 
   const mut_comments: string[] = [];
 
+  let mut_startsLine = false;
+
   while (scanner.scan() !== tsm.ts.SyntaxKind.EndOfFileToken) {
     const token = scanner.getToken();
 
@@ -605,40 +617,108 @@ const commentsBetween = (
           : undefined;
 
     if (separator !== undefined) {
-      mut_comments.push(`${scanner.getTokenText()}${separator}`);
+      const lineBreak =
+        mut_startsLine && mut_comments.at(-1)?.endsWith('\n') !== true
+          ? '\n'
+          : '';
+
+      mut_comments.push(
+        `${lineBreak}${scanner.getTokenText()}${separator}` as const,
+      );
     }
+
+    mut_startsLine =
+      token === tsm.ts.SyntaxKind.NewLineTrivia ||
+      (mut_startsLine && token === tsm.ts.SyntaxKind.WhitespaceTrivia);
   }
 
   return mut_comments.join('');
 };
 
 /**
- * The comments between `inner` and the last token of `outer` (the `)` of a
- * parenthesized type, the `>` of a type reference), after a space, or `''` when
- * there are none. They are trivia of that token, so neither node's text carries
- * them, and a replacement of `outer` built from `inner` drops them unless it
- * adds these.
- *
- * `breaksLine` says the text holds a line break: a `// ...` comment ends with
- * one, and a `/* ... *\/` comment may span lines. The break must not land in
- * front of a token TypeScript reads only on the line before it, such as the
- * `[]` of an array type (`isFollowedByLineSensitiveToken`).
+ * `text`, a type, for any place a type can stand. Two pairs of parentheses,
+ * because one may not do: in front of the `=>` of an arrow function, whose
+ * return type it then is, `(readonly [A, B])` reads as a parameter list.
  */
-const commentsBeforeClosingToken = (
-  outer: tsm.Node,
-  inner: tsm.Node,
-): Readonly<{ text: string; breaksLine: boolean }> => {
-  const comments = commentsBetween(
-    outer.getSourceFile(),
-    inner.getEnd(),
-    outer.getEnd() - 1,
-  );
+const inParentheses = (text: string): string => `((${text}))` as const;
 
-  return {
-    text: comments === '' ? '' : (` ${comments}` as const),
-    breaksLine: comments.includes('\n'),
-  };
+/**
+ * Whether `type` reads the same wherever a type can stand, with no parentheses
+ * around it. Every other kind gets them, needed or not, so a kind missing here
+ * costs a pair a formatter takes off, never a change of meaning. The list is no
+ * more than what keeps the common members of a type that stays as it is from
+ * being written back in parentheses on every run. One pair of parentheses is not
+ * enough to be on it: `(A)`, moved in front of a `=>`, reads as a parameter list.
+ */
+const holdsTogether = (
+  // eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+  type: tsm.TypeNode,
+): boolean =>
+  isAtomicTypeNode(type) ||
+  (type.isKind(tsm.SyntaxKind.ParenthesizedType) &&
+    type.getTypeNode().isKind(tsm.SyntaxKind.ParenthesizedType)) ||
+  type.isKind(tsm.SyntaxKind.TypeReference) ||
+  type.isKind(tsm.SyntaxKind.TypeLiteral) ||
+  type.isKind(tsm.SyntaxKind.ArrayType) ||
+  type.isKind(tsm.SyntaxKind.TupleType);
+
+/**
+ * The comments in `[from, to)`, a range around `type`, outside of it. Those in
+ * front of `type` come last, so that a `// transformer-ignore-next-line` stays
+ * right above it. One above the whole range does not reach past the others: a
+ * `// ...` that follows `type` has no safe place behind it.
+ */
+const commentsAround = (
+  // eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+  type: tsm.TypeNode,
+  from: number,
+  to: number,
+): string => {
+  const sourceFile = type.getSourceFile();
+
+  return `${commentsBetween(sourceFile, type.getEnd(), to)}${commentsBetween(
+    sourceFile,
+    from,
+    type.getStart(),
+  )}` as const;
 };
+
+/**
+ * `type` as the text that replaces `[from, to)`, a range that holds nothing else
+ * but comments and the wrappers, parentheses and separators around `type`: these
+ * go, and the comments stay, all in front of it, where the line break a `// ...`
+ * ends with is harmless anywhere. In parentheses unless it `holdsTogether`, so
+ * that what surrounds the range does not matter.
+ */
+const spliced = (
+  // eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+  type: tsm.TypeNode,
+  from: number,
+  to: number,
+): string =>
+  `${commentsAround(type, from, to)}${
+    holdsTogether(type) ? type.getText() : inParentheses(type.getText())
+  }` as const;
+
+/** `type`, written in place of the `wrapper` it stands in. See `spliced`. */
+const inPlaceOf = (
+  // eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+  wrapper: tsm.TypeNode,
+  // eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+  type: tsm.TypeNode,
+): string => spliced(type, wrapper.getStart(), wrapper.getEnd());
+
+/**
+ * `readonly T` for the array or tuple `T`, written in place of the `wrapper` it
+ * stands in, or of `T` itself.
+ */
+const readonlyInPlaceOf = (
+  // eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+  wrapper: tsm.TypeNode,
+  // eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+  type: tsm.ArrayTypeNode | tsm.TupleTypeNode,
+): string =>
+  `${commentsAround(type, wrapper.getStart(), wrapper.getEnd())}${inParentheses(`readonly ${type.getText()}`)}` as const;
 
 /**
  * The `index`-th type argument of `node` as written, with the comments after
@@ -668,9 +748,15 @@ const typeArgumentText = (
     next === undefined ? node.getEnd() - 1 : next.getFullStart() - 1,
   );
 
-  return comments === ''
-    ? argument.getFullText()
-    : (`${argument.getFullText()} ${comments}` as const);
+  // The text it goes into supplies its own space, so the one in front would grow
+  // on every run. A line break stays: a `// transformer-ignore-next-line` has to
+  // start a line.
+  const text = argument
+    .getFullText()
+    .trimEnd()
+    .replace(/^[\t ]+/u, '');
+
+  return comments === '' ? text : (`${text} ${comments}` as const);
 };
 
 /** `DeepReadonly<T>` |-> `T`, anything else |-> `undefined` */
@@ -864,43 +950,6 @@ const takesOffReadonly = (
   !hasDisableNextLineCommentAround(node);
 
 /**
- * `text`, the text of `type`, to be written in place of `node`, a wrapper around
- * `type` whose `<…>` delimited it: in parentheses where the type around `node`
- * binds tighter than `type` may (`DeepReadonly<A | B>[]` -> `(A | B)[]`), and as
- * it is everywhere else.
- */
-const inPositionOf = (
-  // eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-  node: tsm.TypeNode,
-  // eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-  type: tsm.TypeNode,
-  text: string,
-): string => {
-  const parent = node.getParent();
-
-  const bindsTighter =
-    parent !== undefined &&
-    (parent.isKind(tsm.SyntaxKind.ArrayType) ||
-      parent.isKind(tsm.SyntaxKind.TypeOperator) ||
-      parent.isKind(tsm.SyntaxKind.IndexedAccessType) ||
-      parent.isKind(tsm.SyntaxKind.OptionalType) ||
-      parent.isKind(tsm.SyntaxKind.UnionType) ||
-      parent.isKind(tsm.SyntaxKind.IntersectionType) ||
-      parent.isKind(tsm.SyntaxKind.ConditionalType));
-
-  const isCompound =
-    type.isKind(tsm.SyntaxKind.UnionType) ||
-    type.isKind(tsm.SyntaxKind.IntersectionType) ||
-    type.isKind(tsm.SyntaxKind.FunctionType) ||
-    type.isKind(tsm.SyntaxKind.ConstructorType) ||
-    type.isKind(tsm.SyntaxKind.ConditionalType) ||
-    type.isKind(tsm.SyntaxKind.TypeOperator) ||
-    type.isKind(tsm.SyntaxKind.InferType);
-
-  return bindsTighter && isCompound ? wrapWithParentheses(text) : text;
-};
-
-/**
  * - `tr(ReadonlyArray<E>) |-> readonly tr(E)[]`
  * - `tr(Readonly<Readonly<E>>) |-> Readonly<tr(E)>`
  * - `tr(DeepReadonly<Readonly<E>>) |-> DeepReadonly<tr(E)>`
@@ -948,24 +997,13 @@ const transformTypeReferenceNode = (
       options,
     );
 
-    // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-    const T = node.getTypeArguments()[0]!;
-
-    // The comments between `T` and `>` stay inside the parentheses around `T`,
-    // written out here because `wrapWithParentheses` trims its argument:
-    // a `// ...` at its end would lose its line break and comment out the `)`.
-    const trailingComments = commentsBeforeClosingToken(node, T).text;
-
-    const element =
-      trailingComments === ''
-        ? wrapWithParentheses(T.getFullText())
-        : (`(${T.getFullText().trim()}${trailingComments})` as const);
+    const arrayText = `(${typeArgumentText(node, 0)})[]` as const;
 
     options.replaceNode(
       node,
       readonlyContext.type === 'DeepReadonly'
-        ? wrapWithParentheses(`${element}[]`)
-        : wrapWithParentheses(`readonly ${element}[]`),
+        ? arrayText
+        : inParentheses(`readonly ${arrayText}`),
     );
 
     return;
@@ -1163,80 +1201,32 @@ const transformTypeReferenceNode = (
     );
 
     // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-    const typeArgument = node.getTypeArguments()[0]!;
+    const T = removeParentheses(node.getTypeArguments()[0]!);
 
-    const T = removeParentheses(typeArgument);
-
-    // The comments in front of the type argument and inside its parentheses,
-    // which `T.getFullText()` would leave behind with the parentheses.
-    const commentsInFrontOfT = commentsBetween(
-      node.getSourceFile(),
-      typeArgument.getPos(),
-      T.getStart(),
-    );
-
-    const TText = `${commentsInFrontOfT}${T.getText()}` as const;
-
-    // `T` with the parentheses that `Readonly<...>` made unnecessary and its
-    // position may need (`Readonly<A | B>[]` -> `(A | B)[]`).
-    const unwrappedText = inPositionOf(node, T, TText);
-
-    // DeepReadonly<Readonly<T>> -> DeepReadonly<T>
-    if (readonlyContext.type === 'DeepReadonly') {
-      options.replaceNode(node, unwrappedText);
-
-      return;
-    }
-
-    // Readonly<{ ... }>[I] -> { ... }[I]
-    if (readonlyContext.indexedAccessDepth > 0) {
-      options.replaceNode(node, unwrappedText);
-
-      return;
-    }
-
-    // Readonly<Readonly<{ mut_x: X }>> -> { mut_x: X } as well: the inner
-    // `Readonly` has already been taken off the literal.
     if (
       takesOffWrapper ||
-      (T.isKind(tsm.SyntaxKind.TypeLiteral) && takesOffReadonly(T, options))
+      // DeepReadonly<Readonly<T>> -> DeepReadonly<T>
+      readonlyContext.type === 'DeepReadonly' ||
+      // Readonly<{ ... }>[I] -> { ... }[I]
+      readonlyContext.indexedAccessDepth > 0 ||
+      // Readonly<Readonly<{ mut_x: X }>> -> { mut_x: X } as well: the inner
+      // `Readonly` has already been taken off the literal.
+      (T.isKind(tsm.SyntaxKind.TypeLiteral) && takesOffReadonly(T, options)) ||
+      // Readonly<Readonly<T>> -> Readonly<T>
+      isReadonlyTypeReferenceNode(T) ||
+      // Readonly<DeepReadonly<T>> -> DeepReadonly<T>
+      getDeepReadonlyTypeArg(T, options.DeepReadonly.typeName) !== undefined ||
+      // Readonly<number> -> number
+      isAtomicTypeNode(T) ||
+      // Readonly<readonly E[]> -> readonly E[]
+      // Readonly<readonly [E1, E2, E3]> -> readonly [E1, E2, E3]
+      isReadonlyTupleOrArrayTypeNode(T) ||
+      // Readonly<A | B>, Readonly<A & B>: the union or intersection has already
+      // put back under `Readonly` every member that still needs it.
+      T.isKind(tsm.SyntaxKind.UnionType) ||
+      T.isKind(tsm.SyntaxKind.IntersectionType)
     ) {
-      // The comments after the literal, which nothing else carries over, go in
-      // front of it: a line comment after it would end the type with a line
-      // break, which a following `[]` cannot be parsed across.
-      const commentsAfterT = commentsBetween(
-        node.getSourceFile(),
-        T.getEnd(),
-        node.getEnd(),
-      );
-
-      options.replaceNode(
-        node,
-        `${commentsInFrontOfT}${commentsAfterT}${T.getText()}`,
-      );
-
-      return;
-    }
-
-    // Readonly<Readonly<T>> -> Readonly<T>
-    if (isReadonlyTypeReferenceNode(T)) {
-      options.replaceNode(node, TText);
-
-      return;
-    }
-
-    // Readonly<DeepReadonly<T>> -> DeepReadonly<T>
-    if (
-      getDeepReadonlyTypeArg(T, options.DeepReadonly.typeName) !== undefined
-    ) {
-      options.replaceNode(node, TText);
-
-      return;
-    }
-
-    // Readonly<number> -> number
-    if (isAtomicTypeNode(T)) {
-      options.replaceNode(node, TText);
+      options.replaceNode(node, inPlaceOf(node, T));
 
       return;
     }
@@ -1252,7 +1242,7 @@ const transformTypeReferenceNode = (
       if (Arr.isFixedLengthArray(2, recordTypeArguments)) {
         options.replaceNode(
           node,
-          `${commentsInFrontOfT}${readonlyRecordText(
+          `${commentsAround(T, node.getStart(), node.getEnd())}${readonlyRecordText(
             typeArgumentText(T, 0),
             typeArgumentText(T, 1),
             options,
@@ -1272,37 +1262,7 @@ const transformTypeReferenceNode = (
       T.isKind(tsm.SyntaxKind.ArrayType) ||
       T.isKind(tsm.SyntaxKind.TupleType)
     ) {
-      const readonlyText = `readonly ${TText}` as const;
-
-      options.replaceNode(
-        node,
-        shouldAvoidParenthesesForReadonly(node)
-          ? readonlyText
-          : wrapWithParentheses(readonlyText),
-      );
-
-      return;
-    }
-
-    // T = readonly E[] or readonly [E1, E2, E3]
-    // Readonly<readonly E[]> -> readonly E[]
-    // Readonly<readonly [E1, E2, E3]> -> readonly [E1, E2, E3]
-    if (isReadonlyTupleOrArrayTypeNode(T)) {
-      options.replaceNode(node, inPositionOf(node, T, TText));
-
-      return;
-    }
-
-    // T = A | B | C
-    // T = A & B & C
-    //
-    // The union or intersection has already put back under `Readonly` every
-    // member that still needs it, so this one is redundant.
-    if (
-      T.isKind(tsm.SyntaxKind.UnionType) ||
-      T.isKind(tsm.SyntaxKind.IntersectionType)
-    ) {
-      options.replaceNode(node, unwrappedText);
+      options.replaceNode(node, readonlyInPlaceOf(node, T));
 
       return;
     }
@@ -1329,18 +1289,15 @@ const transformTypeReferenceNode = (
     );
 
     // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-    const T = node.getTypeArguments()[0]!;
+    const T = removeParentheses(node.getTypeArguments()[0]!);
 
-    // DeepReadonly<DeepReadonly<T>> -> DeepReadonly<T>
-    if (readonlyContext.type === 'DeepReadonly') {
-      options.replaceNode(node, inPositionOf(node, T, T.getFullText()));
-
-      return;
-    }
-
-    // Readonly<number> -> number
-    if (isAtomicTypeNode(T)) {
-      options.replaceNode(node, T.getFullText());
+    if (
+      // DeepReadonly<DeepReadonly<T>> -> DeepReadonly<T>
+      readonlyContext.type === 'DeepReadonly' ||
+      // DeepReadonly<number> -> number
+      isAtomicTypeNode(T)
+    ) {
+      options.replaceNode(node, inPlaceOf(node, T));
 
       return;
     }
@@ -1351,16 +1308,9 @@ const transformTypeReferenceNode = (
     // DeepReadonly<P[][]> -> DeepReadonly<P[][]>
     if (
       T.isKind(tsm.SyntaxKind.ArrayType) &&
-      isAtomicTypeNode(T.getElementTypeNode())
+      isAtomicTypeNode(removeParentheses(T.getElementTypeNode()))
     ) {
-      const readonlyText = `readonly ${T.getFullText()}` as const;
-
-      options.replaceNode(
-        node,
-        shouldAvoidParenthesesForReadonly(node)
-          ? readonlyText
-          : wrapWithParentheses(readonlyText),
-      );
+      options.replaceNode(node, readonlyInPlaceOf(node, T));
 
       return;
     }
@@ -1369,16 +1319,9 @@ const transformTypeReferenceNode = (
     // DeepReadonly<[P1, P2, P3]> -> readonly [P1, P2, P3]
     if (
       T.isKind(tsm.SyntaxKind.TupleType) &&
-      T.getElements().every(isAtomicTypeNode)
+      T.getElements().every((el) => isAtomicTypeNode(removeParentheses(el)))
     ) {
-      const readonlyText = `readonly ${T.getFullText()}` as const;
-
-      options.replaceNode(
-        node,
-        shouldAvoidParenthesesForReadonly(node)
-          ? readonlyText
-          : wrapWithParentheses(readonlyText),
-      );
+      options.replaceNode(node, readonlyInPlaceOf(node, T));
 
       return;
     }
@@ -1432,14 +1375,7 @@ const transformArrayTypeNode = (
         readonlyContext.indexedAccessDepth === 0 &&
         !isConditionalTypeDistributionGuard(node)
       ) {
-        const readonlyText = `readonly ${node.getText()}` as const;
-
-        options.replaceNode(
-          node,
-          shouldAvoidParenthesesForReadonly(node)
-            ? readonlyText
-            : wrapWithParentheses(readonlyText),
-        );
+        options.replaceNode(node, readonlyInPlaceOf(node, node));
       }
   }
 };
@@ -1488,14 +1424,7 @@ const transformTupleTypeNode = (
         readonlyContext.indexedAccessDepth === 0 &&
         !isConditionalTypeDistributionGuard(node)
       ) {
-        const readonlyText = `readonly ${node.getText()}` as const;
-
-        options.replaceNode(
-          node,
-          shouldAvoidParenthesesForReadonly(node)
-            ? readonlyText
-            : wrapWithParentheses(readonlyText),
-        );
+        options.replaceNode(node, readonlyInPlaceOf(node, node));
       }
   }
 };
@@ -1526,17 +1455,12 @@ const transformRestTypeNode = (
     return;
   }
 
-  // The comments in front of `R` and inside the parentheses around it, which
-  // `R.getTypeNode().getFullText()` does not reach.
-  const commentsInFrontOfR = commentsBetween(
-    node.getSourceFile(),
-    node.getTypeNode().getPos(),
-    R.getStart(),
-  );
-
   options.replaceNode(
-    node,
-    `...${commentsInFrontOfR}${R.getTypeNode().getFullText()}` /* = tr(E)[] or [tr(E1), tr(E2)] */,
+    node.getTypeNode(),
+    inPlaceOf(
+      node.getTypeNode(),
+      R.getTypeNode(),
+    ) /* = tr(E)[] or [tr(E1), tr(E2)] */,
   );
 };
 
@@ -1576,14 +1500,14 @@ const transformTypeOperatorNode = (
   switch (readonlyContext.type) {
     // DeepReadonly<readonly E[]> -> DeepReadonly<E[]>
     case 'DeepReadonly':
-      options.replaceNode(node, node.getTypeNode().getFullText());
+      options.replaceNode(node, inPlaceOf(node, node.getTypeNode()));
 
       return;
 
     case 'Readonly':
     case 'none':
       if (readonlyContext.indexedAccessDepth > 0) {
-        options.replaceNode(node, node.getTypeNode().getFullText());
+        options.replaceNode(node, inPlaceOf(node, node.getTypeNode()));
       }
   }
 };
@@ -1695,30 +1619,36 @@ const transformMappedTypeNode = (
     );
   }
 
-  const questionTokenText =
-    pipe(node.getQuestionToken()?.getText()).mapNullable((t) =>
-      t === '?' ? '?' : t === '-' ? '-?' : t === '+' ? '+?' : undefined,
-    ).value ?? '';
+  const text = node.getText();
 
-  // Key remapping (`as` clause). It is part of the key set the mapped type
-  // produces, so dropping it would silently change the type.
-  const nameTypeText = pipe(node.getNameTypeNode()?.getFullText()).mapNullable(
-    (t) => ` as ${t.trim()}`,
-  ).value;
+  const textStart = node.getStart();
 
-  const result: string = pipe(
-    // remove readonlyToken
-    `{ [${node.getTypeParameter().getFullText()}${nameTypeText ?? ''}]${questionTokenText}: ${node.getTypeNode()?.getFullText()} }`,
-  ).map((mpt) =>
-    match(readonlyContext.type, {
-      // Don't wrap with Readonly if already readonly or unnecessary
-      DeepReadonly: mpt,
-      Readonly: mpt,
-      none: readonlyContext.indexedAccessDepth > 0 ? mpt : `Readonly<${mpt}>`,
-    }),
-  ).value;
+  const readonlyToken = node.getReadonlyToken();
 
-  options.replaceNode(node, result);
+  // The text as written but for the `readonly` modifier, which runs to the `[`
+  // (the token is the `+` or `-` in front of it, if it has one).
+  const withoutModifier =
+    readonlyToken === undefined
+      ? text
+      : (() => {
+          const bracket = node.getTypeParameter().getFullStart() - 1;
+
+          return `${text.slice(0, readonlyToken.getStart() - textStart)}${commentsBetween(
+            node.getSourceFile(),
+            readonlyToken.getEnd(),
+            bracket,
+          )}${text.slice(bracket - textStart)}` as const;
+        })();
+
+  // Don't wrap with Readonly if already readonly or unnecessary
+  const result =
+    readonlyContext.type === 'none' && readonlyContext.indexedAccessDepth === 0
+      ? (`Readonly<${withoutModifier}>` as const)
+      : withoutModifier;
+
+  if (result !== text) {
+    options.replaceNode(node, result);
+  }
 };
 
 // Making interface members readonly
@@ -1893,134 +1823,6 @@ const transformUnionTypeNode = (
 };
 
 /**
- * The text of `inner`, a type `removeParentheses` took out of `outer`, with the
- * comments in `outer`'s full text in front of it — before the parentheses and
- * inside them — and without the parentheses.
- *
- * `inner.getFullText()` would drop those before the parentheses, which are as
- * much a part of `outer` as the rest of it.
- */
-const textWithoutParentheses = (
-  // eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-  outer: tsm.TypeNode,
-  // eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-  inner: tsm.TypeNode,
-): string =>
-  `${commentsBetween(outer.getSourceFile(), outer.getPos(), inner.getStart())}${inner.getText()}` as const;
-
-const unionToStringImpl = ({
-  types,
-  op,
-  wrapWithReadonly,
-  parenthesize,
-}: Readonly<{
-  types: readonly string[];
-  op: '&' | '|';
-  wrapWithReadonly: boolean | string;
-  parenthesize: boolean;
-}>): string => {
-  const parenthesized = (text: string): string =>
-    parenthesize ? wrapWithParentheses(text) : text;
-
-  return Arr.isEmpty(types)
-    ? 'never'
-    : Arr.isFixedLengthArray(1, types)
-      ? wrapWithReadonly === false
-        ? parenthesized(types[0])
-        : (`${isString(wrapWithReadonly) ? wrapWithReadonly : 'Readonly'}<${types[0]}>` as const)
-      : wrapWithReadonly === false
-        ? parenthesized(types.join(` ${op} `))
-        : (`${isString(wrapWithReadonly) ? wrapWithReadonly : 'Readonly'}<${types.join(` ${op} `)}>` as const);
-};
-
-/**
- * `types` joined with `op`, under `Readonly` (or the type named) when
- * `wrapWithReadonly` says so, and otherwise in parentheses unless `parenthesize`
- * is `false` — for a caller that splices the result where it needs none.
- */
-const unionToString = ({
-  types: typesRaw,
-  op,
-  wrapWithReadonly,
-  parenthesize = true,
-}: Readonly<{
-  types: readonly string[];
-  op: '&' | '|';
-  wrapWithReadonly: boolean | string;
-  parenthesize?: boolean;
-}>): string => {
-  // The members are joined with a separator that supplies its own space, so
-  // whitespace left at a member's edge would accumulate: every run of the
-  // transformer would add one more space before every member but the first, and
-  // a file would never reach a fixed point. Trimming keeps the comments in
-  // front of a member, which are not whitespace.
-  const types = typesRaw.map((s) => s.trim());
-
-  return unionToStringImpl({ types, op, wrapWithReadonly, parenthesize });
-};
-
-/**
- * Whether `node` ends in the constraint of an `infer` (`infer U extends X`,
- * `keyof infer U extends X`, `A | infer U extends X`), which takes in whatever
- * `|` or `&` follows it.
- */
-const endsInInferConstraint = (
-  // eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-  node: tsm.TypeNode,
-): boolean => {
-  if (node.isKind(tsm.SyntaxKind.InferType)) {
-    return node.getTypeParameter().getConstraint() !== undefined;
-  }
-
-  const last = node.isKind(tsm.SyntaxKind.TypeOperator)
-    ? node.getTypeNode()
-    : node.isKind(tsm.SyntaxKind.UnionType) ||
-        node.isKind(tsm.SyntaxKind.IntersectionType)
-      ? node.getTypeNodes().at(-1)
-      : undefined;
-
-  return last !== undefined && endsInInferConstraint(last);
-};
-
-/** `| A | B` |-> `A | B`, comments in front of the operator kept. */
-const withoutLeadingOperator = (text: string, operator: '&' | '|'): string => {
-  const scanner = tsm.ts.createScanner(
-    tsm.ts.ScriptTarget.Latest,
-    /* skipTrivia */ true,
-    tsm.ts.LanguageVariant.Standard,
-    text,
-  );
-
-  scanner.scan();
-
-  return scanner.getTokenText() === operator
-    ? (`${text.slice(0, scanner.getTokenStart())}${text.slice(scanner.getTokenEnd())}` as const)
-    : text;
-};
-
-/**
- * `text`, the text of `node`, as a member of a list joined with `operator`: in
- * parentheses where the list would read it otherwise — a function, constructor
- * or conditional type, or an `infer` with a constraint, which would take the
- * members after it in, and a union in an intersection — without the leading
- * `operator` a list of the same kind may open with, which the separator in front
- * of the member would repeat, and as it is everywhere else.
- */
-const asMemberOf = (
-  // eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-  node: tsm.TypeNode,
-  text: string,
-  operator: '&' | '|',
-): string =>
-  node.isKind(tsm.SyntaxKind.FunctionType) ||
-  node.isKind(tsm.SyntaxKind.ConstructorType) ||
-  node.isKind(tsm.SyntaxKind.ConditionalType) ||
-  endsInInferConstraint(node) ||
-  (operator === '&' && node.isKind(tsm.SyntaxKind.UnionType))
-    ? wrapWithParentheses(text)
-    : withoutLeadingOperator(text, operator).trim();
-
-/**
  * - `tr(DeepReadonly<A> | B | DeepReadonly<C>) |-> DeepReadonly<A | C> | B`
  *
  * The merged member takes the place of the first `DeepReadonly` member.
@@ -2051,58 +1853,33 @@ const mergeDeepReadonlyUnionMembers = (
   // eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
   nodes: readonly tsm.TypeNode[],
   deepReadonlyTypeName: string,
-  withLeadingComments: (
-    // eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-    member: tsm.TypeNode,
-    text: string,
-  ) => string,
-  /** A member as it goes into the union, with the comments in front of it. */
-  // eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-  memberText: (member: tsm.TypeNode) => string,
-): readonly string[] => {
+
+  { memberText, argumentTexts }: MemberTexts,
+): readonly string[] | undefined => {
   const typeArgsOfDeepReadonly = nodes.map((n) =>
     getDeepReadonlyTypeArg(n, deepReadonlyTypeName),
   );
 
-  const asIs = (
-    // eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-    n: tsm.TypeNode,
-  ): string => memberText(n);
-
   if (typeArgsOfDeepReadonly.filter((t) => t !== undefined).length < 2) {
-    return nodes.map(asIs);
+    return undefined;
   }
 
   const firstIndex = typeArgsOfDeepReadonly.findIndex((t) => t !== undefined);
 
-  const merged = unionToString({
-    // A member's comments move inside, onto its type argument:
-    // `/** a */ DeepReadonly<A> | /** b */ DeepReadonly<B>`
-    // -> `DeepReadonly</** a */ A | /** b */ B>`
-    types: nodes.flatMap((n, i) => {
-      const t_ = typeArgsOfDeepReadonly[i];
+  // A member's comments move inside, onto its type argument:
+  // `/** a */ DeepReadonly<A> | /** b */ DeepReadonly<B>`
+  // -> `DeepReadonly</** a */ A | /** b */ B>`
+  const merged = nodes.flatMap((n, i) => {
+    const t = typeArgsOfDeepReadonly[i];
 
-      if (t_ === undefined) {
-        return [];
-      }
-
-      const t = removeParentheses(t_);
-
-      // NOTE: DeepReadonly<A | B> | DeepReadonly<C> -> DeepReadonly<A | B | C>
-      // NOTE: DeepReadonly<() => void> | DeepReadonly<B> -> DeepReadonly<(() => void) | B>
-      const tText = textWithoutParentheses(t_, t);
-
-      return [withLeadingComments(n, asMemberOf(t, tText, '|'))];
-    }),
-    op: '|',
-    wrapWithReadonly: deepReadonlyTypeName,
+    return t === undefined ? [] : argumentTexts(n, t);
   });
 
   return nodes.flatMap((n, i) =>
     typeArgsOfDeepReadonly[i] === undefined
-      ? [asIs(n)]
+      ? [memberText(n)]
       : i === firstIndex
-        ? [merged]
+        ? [`${deepReadonlyTypeName}<${merged.join(' | ')}>`]
         : [],
   );
 };
@@ -2122,72 +1899,90 @@ const isTypeArgumentOfReadonly = (
   );
 };
 
+/** `node`, or the outermost of the parentheses written around it. */
+const outermostParenthesizedType = (
+  // eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+  node: tsm.TypeNode,
+): tsm.TypeNode => {
+  const parent = node.getParent();
+
+  return parent?.isKind(tsm.SyntaxKind.ParenthesizedType) === true
+    ? outermostParenthesizedType(parent)
+    : node;
+};
+
+/** How a member of a union or intersection goes into the list that replaces it. */
+type MemberTexts = Readonly<{
+  /** The member as it stands, parentheses and the comments inside them included. */
+  // eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+  memberText: (member: tsm.TypeNode) => string;
+
+  /**
+   * `argument`, the type argument of `member`, to be merged with that of other
+   * members: its own members, if it is a list with the same operator
+   * (`Readonly<A | B> | Readonly<C>` -> `Readonly<A | B | C>`).
+   */
+  argumentTexts: (
+    // eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+    member: tsm.TypeNode,
+    // eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+    argument: tsm.TypeNode,
+  ) => readonly string[];
+}>;
+
 /**
- * The comments in front of a union or intersection member, for the text that
- * replaces the whole type.
+ * Each text comes with the comments in front of it, which the replacement of the
+ * whole list would otherwise drop.
  *
  * `replaceWithText` overwrites a node from its `getStart()`, so whatever lies
  * in front of that stays in the file by itself. With no leading `|` / `&`, the
  * first member starts there too, and its comments are the type's: repeating
  * them in the replacement would copy them once per run. Every other member has
- * a separator in front of it, and a comment before the separator belongs to no
- * member's full text, so it is gone once the separator is rewritten. It goes
- * with the member after it, like the comments after the separator.
- *
- * `member` may be the type inside a member's parentheses; the comments inside
- * them are collected too, and the parentheses are not.
+ * a separator in front of it, and a comment before the separator goes with the
+ * member after it, like the comments after the separator.
  */
-const leadingCommentsOfMember = (
+const memberTextsOf = (
   // eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-  node: tsm.IntersectionTypeNode | tsm.UnionTypeNode,
-  // eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-  member: tsm.TypeNode,
-): string =>
-  commentsBetween(
-    node.getSourceFile(),
-    node
+  list: tsm.IntersectionTypeNode | tsm.UnionTypeNode,
+): MemberTexts => {
+  // `member` may stand in parentheses, and then the range it gives covers them.
+  const startOf = (
+    // eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+    member: tsm.TypeNode,
+  ): number =>
+    list
       .getTypeNodes()
       .findLast((m) => m.getEnd() <= member.getStart())
-      ?.getEnd() ?? node.getStart(),
-    member.getStart(),
-  );
+      ?.getEnd() ?? list.getStart();
 
-/**
- * `Readonly<T>` |-> the text of `T`, to be spliced into a union (`|`) or an
- * intersection (`&`) of the members it is merged with, in parentheses only
- * where that list needs them (`asMemberOf`).
- */
-const readonlyTypeArgTextSplicedInto = (
-  // eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-  node: ReadonlyTypeReferenceNode,
-  operator: '&' | '|',
-): string => {
-  const typeArgument = node.getTypeArguments()[0];
+  return {
+    memberText: (member) => {
+      const written = outermostParenthesizedType(member);
 
-  const T = removeParentheses(typeArgument);
+      return spliced(written, startOf(written), written.getEnd());
+    },
 
-  return asMemberOf(T, textWithoutParentheses(typeArgument, T), operator);
-};
+    argumentTexts: (member, argument) => {
+      const T = removeParentheses(argument);
 
-/** `texts`, trimmed and sorted, to compare two lists as sets of members. */
-const sortedTexts = (texts: readonly string[]): readonly string[] =>
-  texts.map((t) => t.trim()).toSorted();
+      const types =
+        (T.isKind(tsm.SyntaxKind.UnionType) ||
+          T.isKind(tsm.SyntaxKind.IntersectionType)) &&
+        T.getKind() === list.getKind()
+          ? T.getTypeNodes()
+          : ([T] as const);
 
-/**
- * The `ParenthesizedType` around `member` that is a member of `list` itself, if
- * `member` stands in `list` in parentheses at all.
- */
-const parenthesizedMemberOf = (
-  list: tsm.Node,
-  member: tsm.Node,
-): tsm.ParenthesizedTypeNode | undefined => {
-  const parent = member.getParent();
-
-  return parent?.isKind(tsm.SyntaxKind.ParenthesizedType) === true
-    ? parent.getParent() === list
-      ? parent
-      : parenthesizedMemberOf(list, parent)
-    : undefined;
+      return types.map((t, i) =>
+        spliced(
+          t,
+          types[i - 1]?.getEnd() ?? startOf(member),
+          i === types.length - 1
+            ? outermostParenthesizedType(member).getEnd()
+            : t.getEnd(),
+        ),
+      );
+    },
+  };
 };
 
 const transformUnionOrIntersectionTypeNodeImpl = (
@@ -2206,12 +2001,6 @@ const transformUnionOrIntersectionTypeNodeImpl = (
     indexedAccessDepthChange: 'keep',
   });
 
-  // Which members the author put in parentheses, read before the members are
-  // transformed: a member transformed comes back in parentheses of its own.
-  const writtenInParentheses = node
-    .getTypeNodes()
-    .map((n) => n.isKind(tsm.SyntaxKind.ParenthesizedType));
-
   // Recursive processing
   for (const n of node.getTypeNodes() /* = [A, B] */) {
     transformNode(n, nextReadonlyContextValue, options);
@@ -2219,31 +2008,9 @@ const transformUnionOrIntersectionTypeNodeImpl = (
 
   const newTypes = node.getTypeNodes();
 
-  const withLeadingComments = (
-    // eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-    member: tsm.TypeNode,
-    text: string,
-  ): string => `${leadingCommentsOfMember(node, member)}${text}` as const;
+  const memberTexts = memberTextsOf(node);
 
-  // A member as it goes into the list, with the comments in front of it: as
-  // written, comments inside included, where the author put it in parentheses,
-  // and otherwise in the parentheses it needs as a member (`asMemberOf`).
-  // `groupUnionIntersectionTypes` hands the members over with their parentheses
-  // taken off.
-  const memberText = (
-    // eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-    member: tsm.TypeNode,
-  ): string => {
-    const parenthesized = parenthesizedMemberOf(node, member);
-
-    return parenthesized !== undefined &&
-      writtenInParentheses[newTypes.indexOf(parenthesized)] === true
-      ? withLeadingComments(parenthesized, parenthesized.getText())
-      : withLeadingComments(
-          member,
-          asMemberOf(member, member.getText(), operator),
-        );
-  };
+  const { memberText, argumentTexts } = memberTexts;
 
   // Whether a type literal member is wrapped at all; under `DeepReadonly` or an
   // indexed access none is.
@@ -2287,30 +2054,54 @@ const transformUnionOrIntersectionTypeNodeImpl = (
       ? undefined
       : typeLiterals.nodes.filter(isEmptyTypeLiteral);
 
-  const typeLiteralsWrappedWithReadonly: readonly [] | readonly [string] =
-    nonEmptyTypeLiterals === undefined || Arr.isEmpty(nonEmptyTypeLiterals)
+  // A `Readonly<...>` that is the only one stays as it is.
+  const wrapsIntoOne =
+    wrapsTypeLiterals &&
+    nonEmptyTypeLiterals !== undefined &&
+    (Arr.isMinLengthArray(2, nonEmptyTypeLiterals) ||
+      nonEmptyTypeLiterals.some(
+        (n) => !isMergeableReadonlyTypeReferenceNode(n, operator),
+      ));
+
+  const typeLiteralTexts: readonly string[] =
+    nonEmptyTypeLiterals === undefined
       ? ([] as const)
-      : ([
-          unionToString({
-            types: nonEmptyTypeLiterals.map((n) =>
-              isMergeableReadonlyTypeReferenceNode(n, operator)
-                ? // NOTE: Readonly<A & B> -> (A & B) (spliced into `|`)
-                  // NOTE: Readonly<A | B> -> A | B (spliced into `|`)
-                  withLeadingComments(
-                    n,
-                    readonlyTypeArgTextSplicedInto(n, operator),
-                  )
-                : // A type literal, or a member kept under `Readonly`; see
-                  // `underReadonly`
-                  memberText(n),
-            ),
-            op: operator,
-            // Without `Readonly`, the literals are spliced into this list as
-            // they are, with no parentheses of their own.
-            wrapWithReadonly: wrapsTypeLiterals,
-            parenthesize: false,
-          }),
-        ] as const);
+      : wrapsIntoOne
+        ? ([
+            `Readonly<${nonEmptyTypeLiterals
+              .flatMap((n) =>
+                isMergeableReadonlyTypeReferenceNode(n, operator)
+                  ? argumentTexts(n, n.getTypeArguments()[0])
+                  : // A type literal, or a member kept under `Readonly`; see
+                    // `underReadonly`
+                    [memberText(n)],
+              )
+              .join(` ${operator} `)}>`,
+          ] as const)
+        : nonEmptyTypeLiterals.map(memberText);
+
+  // `&` is deliberately not merged, unlike `Readonly<A> & Readonly<B>` above.
+  // See `mergeDeepReadonlyUnionMembers` for why.
+  const mergedOthers =
+    others === undefined || operator === '&'
+      ? undefined
+      : mergeDeepReadonlyUnionMembers(
+          others.nodes,
+          options.DeepReadonly.typeName,
+          memberTexts,
+        );
+
+  // With nothing to merge or wrap, the list is left as written, its order,
+  // layout and comments included. A list of one member is still written as that
+  // member, without its leading operator: the handler of a `Readonly` around it
+  // reads the member, not the list.
+  if (
+    !wrapsIntoOne &&
+    mergedOthers === undefined &&
+    Arr.isMinLengthArray(2, newTypes)
+  ) {
+    return;
+  }
 
   // Sort by first occurrence (preserving the original union order as much as possible)
   const sorted: readonly string[] = [
@@ -2325,7 +2116,7 @@ const transformUnionOrIntersectionTypeNodeImpl = (
     nonEmptyTypeLiterals !== undefined && Arr.isNonEmpty(nonEmptyTypeLiterals)
       ? mapNullable(
           typeLiterals,
-          (a) => [typeLiteralsWrappedWithReadonly, a.firstPosition] as const,
+          (a) => [typeLiteralTexts, a.firstPosition] as const,
         )
       : undefined,
     emptyTypeLiterals !== undefined && Arr.isNonEmpty(emptyTypeLiterals)
@@ -2346,19 +2137,7 @@ const transformUnionOrIntersectionTypeNodeImpl = (
     mapNullable(
       others,
       (a) =>
-        [
-          // `&` is deliberately not merged, unlike `Readonly<A> & Readonly<B>`
-          // above. See `mergeDeepReadonlyUnionMembers` for why.
-          operator === '|'
-            ? mergeDeepReadonlyUnionMembers(
-                a.nodes,
-                options.DeepReadonly.typeName,
-                withLeadingComments,
-                memberText,
-              )
-            : a.nodes.map(memberText),
-          a.firstPosition,
-        ] as const,
+        [mergedOthers ?? a.nodes.map(memberText), a.firstPosition] as const,
     ),
   ]
     .filter((x) => x !== undefined)
@@ -2371,125 +2150,9 @@ const transformUnionOrIntersectionTypeNodeImpl = (
   // Readonly<number | { x: X } | { y: Y } | readonly E[]>
   // -> number | readonly E[] | Readonly<{ x: X } | { y: Y }>
 
-  // A list whose members come out as they went in, in whatever order the groups
-  // above put them, is left as written, its order, layout and line breaks
-  // included: there is nothing to reprint. A list of one member is still
-  // reprinted as that member, without its leading operator: the handler of a
-  // `Readonly` around it reads the member, not the list.
-  //
-  // The last member may be an `infer` with a constraint and no parentheses,
-  // which `memberText` adds in case the groups move it: it is compared with them.
-  const asWritten = sortedTexts(
-    newTypes.map((n) =>
-      withLeadingComments(
-        n,
-        endsInInferConstraint(n)
-          ? wrapWithParentheses(n.getText())
-          : n.getText(),
-      ),
-    ),
-  );
-
-  const asReprinted = sortedTexts(sorted);
-
-  if (
-    Arr.isMinLengthArray(2, asWritten) &&
-    asReprinted.length === asWritten.length &&
-    asReprinted.every((member, i) => member === asWritten[i])
-  ) {
-    return;
-  }
-
   // No parentheses around the whole: it takes the place of a list of the same
-  // operator, which stood there without any of its own (a position that needs
-  // them already has a `ParenthesizedType` around this node), and the members
-  // it merges into one are type references. Each member carries the parentheses
-  // it needs as a member (`asMemberOf`).
-  options.replaceNode(
-    node,
-    unionToString({
-      types: sorted,
-      op: operator,
-      wrapWithReadonly: false,
-      parenthesize: false,
-    }),
-  );
-};
-
-/**
- * Whether the token after `node` changes meaning when a line break comes before
- * it: TypeScript reads the `[]` of an array type, the `[K]` of an indexed access
- * and the `extends` of a conditional type only on the line of the type before
- * them.
- */
-const isFollowedByLineSensitiveToken = (
-  // eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-  node: tsm.TypeNode,
-): boolean => {
-  const parent = node.getParent();
-
-  return (
-    parent !== undefined &&
-    (parent.isKind(tsm.SyntaxKind.ArrayType) ||
-      (parent.isKind(tsm.SyntaxKind.IndexedAccessType) &&
-        parent.getObjectTypeNode() === node) ||
-      (parent.isKind(tsm.SyntaxKind.ConditionalType) &&
-        parent.getCheckType() === node))
-  );
-};
-
-/** Convert ((T)) -> (T) recursively */
-const transformParenthesizedTypeNode = (
-  // eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-  node: tsm.ParenthesizedTypeNode,
-  readonlyContext: ReadonlyContext,
-  options: ReadonlyTransformerOptionsInternal,
-): void => {
-  const typeNode = node.getTypeNode();
-
-  if (typeNode.isKind(tsm.SyntaxKind.ParenthesizedType)) {
-    // Recursive processing
-    transformParenthesizedTypeNode(typeNode, readonlyContext, options);
-  }
-
-  transformNode(node.getTypeNode(), readonlyContext, options);
-
-  const T = node.getTypeNode();
-
-  const unwraps =
-    // remove () if T is TypeReferenceNode e.g. `(Readonly<A>) |-> Readonly<A>`
-    T.isKind(tsm.SyntaxKind.TypeReference) ||
-    // remove () if T is ArrayTypeNode e.g. `(A[]) |-> A[]`
-    T.isKind(tsm.SyntaxKind.ArrayType) ||
-    // remove () if T is TupleTypeNode e.g. `([A]) |-> [A]`
-    T.isKind(tsm.SyntaxKind.TupleType) ||
-    // remove () if T is PrimitiveTypeNode e.g. `(number) |-> number`
-    isAtomicTypeNode(T) ||
-    // remove () if T is TypeLiteralNode e.g.
-    // `({ member: V }) |-> { member: V }`
-    T.isKind(tsm.SyntaxKind.TypeLiteral) ||
-    // collapse redundant nested parentheses if T is itself a ParenthesizedType
-    // e.g. `((X)) |-> (X)`
-    //
-    // A transformed member can come back in parentheses of its own inside the
-    // ones written around it, as `(readonly A[])` does; collapsing the outer
-    // layer keeps them from growing from one run to the next.
-    T.isKind(tsm.SyntaxKind.ParenthesizedType);
-
-  if (!unwraps) {
-    return;
-  }
-
-  // `getFullText` carries the comments between `(` and `T`, but not those
-  // between `T` and `)`. When those break the line and what follows the `)` is
-  // read differently after a line break, the parentheses stay.
-  const trailingComments = commentsBeforeClosingToken(node, T);
-
-  if (trailingComments.breaksLine && isFollowedByLineSensitiveToken(node)) {
-    return;
-  }
-
-  options.replaceNode(node, `${T.getFullText()}${trailingComments.text}`);
+  // operator.
+  options.replaceNode(node, sorted.join(` ${operator} `));
 };
 
 /**
