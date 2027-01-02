@@ -1,5 +1,5 @@
 import * as path from 'node:path';
-import { Arr } from 'ts-data-forge';
+import { Arr, hasKey, isRecord, Json, Result } from 'ts-data-forge';
 import type { DeepReadonly } from 'ts-type-forge';
 import * as ts from 'typescript';
 import type { ChangesetBump } from '../../lib/changesets.mjs';
@@ -90,8 +90,9 @@ export const exportedNames = async (
 /**
  * The warnings for the packages the diff's changesets release at `patch` and no
  * higher: a name the public entry exports at the head and not at the base is a
- * new feature, which is a `minor`; one it no longer exports is a breaking
- * change. Names only, not types: a changed signature of an export that stays is
+ * new feature, which is a `minor` from 1.0 on (at 0.x a `minor` is breaking, so
+ * an addition stays a `patch` and is not named); one it no longer exports is a
+ * breaking change. Names only, not types: a changed signature of an export that stays is
  * not read, and nothing internal is.
  *
  * A package with no entry at the base (a first release, which is manual) is
@@ -147,8 +148,12 @@ export const findPatchExportChanges = async ({
 
       const files = Arr.uniq(named.map(({ file }) => file)).join(', ');
 
+      // At 0.x a `minor` is breaking (`check:prose:dependent-releases` holds it
+      // so), and an addition goes out as the `patch` it already is.
+      const zeroMajor = isZeroMajor(await readAtBase(`${dir}/package.json`));
+
       return [
-        ...(Arr.isNonEmpty(added)
+        ...(!zeroMajor && Arr.isNonEmpty(added)
           ? [
               `${name} is released as a patch (${files}), but its public entry gains ${quoteList(added)}; a new export is a feature, so make the changeset \`minor\`.`,
             ]
@@ -163,6 +168,27 @@ export const findPatchExportChanges = async ({
   );
 
   return warnings.flat();
+};
+
+/** The manifest's `version` is below 1.0; `false` when it cannot be read. */
+const isZeroMajor = (manifest: string | undefined): boolean => {
+  if (manifest === undefined) {
+    return false;
+  }
+
+  const parsed = Json.parse(manifest);
+
+  if (
+    Result.isErr(parsed) ||
+    !isRecord(parsed.value) ||
+    !hasKey(parsed.value, 'version')
+  ) {
+    return false;
+  }
+
+  const { version } = parsed.value;
+
+  return typeof version === 'string' && version.startsWith('0.');
 };
 
 const quoteList = (names: readonly string[]): string =>
