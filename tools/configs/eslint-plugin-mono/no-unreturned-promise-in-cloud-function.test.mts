@@ -12,7 +12,7 @@ const tester = new RuleTester({
       projectService: {
         allowDefaultProject: ['*.ts*'],
       },
-      tsconfigRootDir: `${import.meta.dirname}/../..`,
+      tsconfigRootDir: import.meta.dirname,
     },
   },
 });
@@ -21,10 +21,10 @@ const unreturnedPromise = 'unreturnedPromise';
 
 /**
  * The handlers' registrars, from a stand-in for `firebase-functions` whose
- * module is ambient (`test/firebase-functions.d.ts`), and what they call.
+ * module is ambient (`firebase-functions.d.ts`), and what they call.
  */
 const prelude = dedent`
-  /// <reference path="./test/firebase-functions.d.ts" />
+  /// <reference path="./firebase-functions.d.ts" />
   import * as functions from 'firebase-functions';
   declare const run: () => Promise<void>;
   declare const other: () => Promise<number>;

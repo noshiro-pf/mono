@@ -661,6 +661,7 @@ root はワークスペースメンバーではないので、上のビルド順
 | `eslint-plugin-ts-data-forge` | `workspace:*` |
 | `eslint-plugin-ts-fortress`   | `workspace:*` |
 | `eslint-plugin-ts-type-forge` | `workspace:*` |
+| `eslint-rule-forge`           | `workspace:*` |
 | `pr-merge-queue`              | `workspace:*` |
 | `pr-report-core`              | `workspace:*` |
 | `strict-ts-lib-v7.0`          | `workspace:*` |

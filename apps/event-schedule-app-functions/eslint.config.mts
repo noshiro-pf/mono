@@ -8,6 +8,7 @@ import { eslintPluginTsDataForge } from 'eslint-plugin-ts-data-forge';
 import { eslintPluginTsFortress } from 'eslint-plugin-ts-fortress';
 import { eslintPluginTsTypeForge } from 'eslint-plugin-ts-type-forge';
 import { dateUtilsRules } from '../../tools/configs/eslint-date-utils.mjs';
+import { eslintPluginMono } from '../../tools/configs/eslint-plugin-mono/plugin.mjs';
 import { eslintConfigOffForOxlint } from '../../tools/configs/oxlint-rules.mjs';
 
 const thisDir = import.meta.dirname;
@@ -24,6 +25,11 @@ export default [
   eslintPluginTsFortress.configs.recommended,
 
   eslintConfigForNodeJs(['src/**', 'scripts/**']),
+
+  {
+    plugins: { mono: eslintPluginMono },
+    rules: { 'mono/no-unreturned-promise-in-cloud-function': 'error' },
+  },
 
   {
     files: ['src/fetch-event-list-of-user.mts'],

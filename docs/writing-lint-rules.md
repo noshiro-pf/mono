@@ -4,7 +4,8 @@
 報告・修正するものすべてである。
 
 - ESLint ルール: `libs/eslint-config-typed/src/plugins/*/rules/`、
-  `libs/eslint-plugin-*/src/rules/`、`libs/eslint-rule-forge/src/rules/`
+  `libs/eslint-plugin-*/src/rules/`、`libs/eslint-rule-forge/src/rules/`、
+  公開しない `tools/configs/eslint-plugin-mono/`
 - Sumi の oxlint JS plugin: `languages/sumi/oxlint-config/src/plugin/rules/`
   （ESTree なので ESLint と同じ形で当てはまる）
 - TypeScript の AST を直接見るもの: Sumi の checker
@@ -16,6 +17,33 @@
 どれも**すり抜けても何も失敗しない**種類の誤りである。報告されるべきコードが黙って
 通るか、修正がコードの意味を黙って変える。テストが通っていても、そのケースを
 書いていなければ見つからない。
+
+## どの plugin に置くか
+
+ルールを書く前に、**誰のコードについてのルールか**で置き場所を決める。issue が置き場所の
+plugin を挙げていても、そのまま従わずに確かめる。
+
+| 誰のコードについてか                                     | 置く場所                                                              |
+| :------------------------------------------------------- | :-------------------------------------------------------------------- |
+| どの TypeScript プロジェクトにもある、言語や組み込み機能 | `eslint-plugin-ts-restrictions`（UI なら `-ts-ui-restrictions`）      |
+| ある 1 つのパッケージの利用者                            | そのパッケージの plugin（`eslint-plugin-ts-data-forge` など）         |
+| 上のどちらでもない                                       | `tools/configs/eslint-plugin-mono/`（このリポジトリ専用。公開しない） |
+
+たとえば `firebase-functions` の handler についてのルールは、型情報を使っていても
+「TypeScript 全般」のルールではない。Firebase 用の plugin は無いので、リポジトリ専用の側に
+置く。迷ったときもリポジトリ専用の側に置く。後から公開するのはいつでもできるが、公開した
+plugin からルールを外すのは破壊的変更になる。
+
+どの plugin が何のためのものかは `tools/configs/eslint-plugin-scopes.mts` の表にあり、
+`check:root:eslint-plugin-scopes` が次の 2 つを調べる。
+
+- 対象でないパッケージの名前が、ルールのソースの文字列や正規表現に出てこないこと。
+- 特定のパッケージ用でない plugin のルールが、すべて「何についてのルールか」を表の話題の
+  中から挙げていること。
+
+**ルールを通すために話題やパッケージを表に足さない。** どの話題にも当てはまらないのは、
+置き場所が違うしるしである。この検査は、パッケージを型の名前などで見分けるルールや、
+実際とは違う話題を挙げた行までは見つけられない。そこは表に足された行をレビューで見る。
 
 ## 型ラッパー: `as`・`satisfies`・`!`・`<T>`
 
