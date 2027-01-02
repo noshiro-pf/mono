@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 import * as cmd from 'cmd-ts';
-import { Arr, Result } from 'ts-data-forge';
+import { Result } from 'ts-data-forge';
 import type { ReadonlyRecord } from 'ts-type-forge';
 import { runCheck, type CheckResult } from '../check/index.mjs';
 
@@ -136,20 +136,20 @@ const report = (result: CheckResult): number => {
 
   if (result.checker.error !== undefined) {
     console.error(result.checker.error);
+  }
 
-    // Not reported as unused, since nothing checked them: deleting one now
-    // would bring its violation back once the checker runs again.
-    if (Arr.isNonEmpty(result.unevaluatedExpectErrors)) {
-      console.error(
-        `${result.unevaluatedExpectErrors.length.toString()} @sumi-expect-error naming a type-aware checker rule were not evaluated, since the checker did not run.`,
-      );
-    }
+  // Not reported as unused, since nothing checked them: deleting one now would
+  // bring its violation back once its rule runs again.
+  for (const unevaluated of result.unevaluatedExpectErrors) {
+    console.error(
+      `${unevaluated.filename}(${unevaluated.line}): ${unevaluated.fileScoped ? '@sumi-expect-error-file' : '@sumi-expect-error'} not evaluated: ${unevaluated.ruleId} may not have run on this file.`,
+    );
   }
 
   console.error(
     result.ok
       ? `sumi check: ${result.fileCount} files, no problems.`
-      : `sumi check: ${result.fileCount} files, ${result.typeCheck.failure === undefined ? '' : 'type check incomplete, '}${result.lint.failure === undefined ? '' : 'lint incomplete, '}${result.typeCheck.diagnostics.length} type errors, ${result.lint.diagnostics.length + result.checker.diagnostics.length} lint problems, ${result.unusedExpectErrors.length} unused @sumi-expect-error, ${result.invalidExpectErrors.length} invalid @sumi-expect-error, ${result.silencingDirectives.length} oxlint-disable directives silencing a Sumi rule.`,
+      : `sumi check: ${result.fileCount} files, ${result.typeCheck.failure === undefined ? '' : 'type check incomplete, '}${result.lint.failure === undefined ? '' : 'lint incomplete, '}${result.checker.error === undefined ? '' : 'checker incomplete, '}${result.typeCheck.diagnostics.length} type errors, ${result.lint.diagnostics.length + result.checker.diagnostics.length} lint problems, ${result.unusedExpectErrors.length} unused @sumi-expect-error, ${result.unevaluatedExpectErrors.length} not evaluated, ${result.invalidExpectErrors.length} invalid @sumi-expect-error, ${result.silencingDirectives.length} oxlint-disable directives silencing a Sumi rule.`,
   );
 
   return result.ok ? 0 : 1;

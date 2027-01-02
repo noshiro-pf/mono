@@ -21,9 +21,9 @@ export type TypeCheckResult = Readonly<{
   /**
    * Set when the compiler did not finish normally — it could not be started,
    * its output overran the buffer, it was killed by a signal, or it exited
-   * non-zero without printing a diagnostic (a crash). The type check then says
-   * nothing about the project, and `diagnostics` being empty must not read as
-   * clean.
+   * non-zero without printing a diagnostic or with the trace of a crash. The
+   * type check is then incomplete: `diagnostics` holds what was printed first,
+   * and its being empty must not read as clean.
    */
   failure: string | undefined;
 }>;
@@ -55,23 +55,39 @@ export const typeCheck = async (
     diagnostics,
     output,
     failure:
-      result.failure ?? statusFailure(result.status, diagnostics.length > 0),
+      result.failure ??
+      statusFailure(result.status, diagnostics.length > 0, result.stderr),
   };
 };
 
 /**
+ * What a crash leaves on stderr: a Go panic, fatal error or signal names itself
+ * at the start of a line, and the trace of an uncaught error in the script that
+ * starts the compiler ends with the Node.js version. Text on stderr alone says
+ * nothing, since Node.js writes its warnings there too (`NODE_USE_ENV_PROXY=1`
+ * under Node.js 22).
+ */
+const crashTracePattern =
+  /^(?:panic: |fatal error: |SIG[A-Z]+: |Node\.js v\d)/mu;
+
+/**
  * The compiler exits non-zero when it reports a diagnostic — 1 for most, 2 for
  * some config errors (a missing `files` entry) — so a non-zero status is a
- * failure only when nothing was parsed. A crash after some diagnostics is not
- * told apart by its status (a Go panic also exits 2).
+ * failure only when nothing was parsed, or when stderr shows a crash: a Go panic
+ * also exits 2, and the diagnostics printed before it are not all there are.
  */
 const statusFailure = (
   status: number | null,
   hasDiagnostics: boolean,
+  stderr: string,
 ): string | undefined =>
-  !hasDiagnostics && status !== 0
-    ? (`the native compiler exited with status ${status ?? 'null'} and reported no diagnostic` as const)
-    : undefined;
+  status === 0
+    ? undefined
+    : !hasDiagnostics
+      ? (`the native compiler exited with status ${status ?? 'null'} and reported no diagnostic` as const)
+      : crashTracePattern.test(stderr)
+        ? (`the native compiler crashed with status ${status ?? 'null'} after some diagnostics` as const)
+        : undefined;
 
 const parseDiagnosticLine = (
   text: string,

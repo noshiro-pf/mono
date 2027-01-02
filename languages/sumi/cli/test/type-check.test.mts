@@ -82,6 +82,53 @@ describe(typeCheck, () => {
     assert.isUndefined(result.failure);
   });
 
+  test.each([
+    ['panic: boom', 2],
+    ['fatal error: stack overflow', 2],
+    ['SIGSEGV: segmentation violation', 2],
+    ['Node.js v24.0.0', 1],
+  ] as const)(
+    'a compiler that crashes after a diagnostic is a failure (%s)',
+    async (stderrLine, status) => {
+      const result = await typeCheck(
+        tsconfigPath,
+        makeCompiler(dedent`
+          console.log('a.mts(1,1): error TS2322: x');
+          console.error('a line before it');
+          console.error('${stderrLine}');
+          process.exitCode = ${status};
+        `),
+      );
+
+      assert.deepStrictEqual(
+        result.diagnostics.map((d) => d.code),
+        ['TS2322'],
+      );
+
+      assert.strictEqual(
+        result.failure,
+        `the native compiler crashed with status ${status} after some diagnostics`,
+      );
+    },
+  );
+
+  test('a warning beside a diagnostic is not a crash', async () => {
+    const result = await typeCheck(
+      tsconfigPath,
+      makeCompiler(dedent`
+        process.emitWarning('proxy support is experimental');
+        process.stdout.write('a.mts(1,1): error TS2322: x\\n');
+        process.exitCode = 1;
+      `),
+    );
+
+    assert.include(result.output, 'proxy support is experimental');
+
+    assert.lengthOf(result.diagnostics, 1);
+
+    assert.isUndefined(result.failure);
+  });
+
   test('a zero exit without output is clean', async () => {
     const result = await typeCheck(tsconfigPath, makeCompiler(''));
 
