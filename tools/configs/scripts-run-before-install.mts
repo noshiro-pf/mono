@@ -14,6 +14,7 @@
  */
 export const scriptsRunBeforeInstall = [
   'tools/scripts/cmd/assert-deps-built.mts',
+  'tools/scripts/cmd/check-added-vulnerabilities.mts',
   'tools/scripts/cmd/claude-code-claude-md-sync.mts',
   'tools/scripts/cmd/claude-code-post-edit.mts',
   'tools/scripts/cmd/claude-code-public-write-gate.mts',

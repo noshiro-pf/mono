@@ -21,15 +21,18 @@ name: Verify Lockfile
 # land a tree no pull request run verified.
 #
 # The job also refuses a `package.json` or lockfile under `experimental/`
-# (`experimental/README.md` says why none stays there), and a pointer into the
+# (`experimental/README.md` says why none stays there), a pointer into the
 # private repository there (`check:prose:private-pointers`, which `experimental/`
-# alone does not run). Neither has anything to do with the action pins; they
-# are here because this job is quick and runs on every pull request, whatever
-# its labels, where the check workflows wait while `skip-ci` is on. A step
-# costs no job and no required context of its own, at the price of a failure
-# reported under `verify-lockfile`, so each step's message says what it found.
-# The pointer step is the one place this job runs repository code: one file,
-# under `node` with nothing installed, which keeps it to seconds.
+# alone does not run), and, on a pull request, a dependency it adds that a
+# known vulnerability affects. None of them has anything to do with the action
+# pins; they are here because this job is quick and runs on every pull
+# request, whatever its labels, where the check workflows wait while `skip-ci`
+# is on, and because its verdict is never reused, which the vulnerability
+# step needs. A step costs no job and no required context of its own, at the
+# price of a failure reported under `verify-lockfile`, so each step's message
+# says what it found. The pointer and vulnerability steps are the places this
+# job runs repository code: one file each, under `node` with nothing
+# installed, which keeps them to seconds.
 
 on:
   push:
@@ -133,3 +136,18 @@ jobs:
       - name: Refuse a pointer into the private repository under experimental/
         if: ${{ !cancelled() }}
         run: node ./tools/scripts/cmd/claude-code-public-write-gate.mts --scan experimental/
+
+      # GitHub's dependency graph, compared between the base and the head: a
+      # version the pull request adds that an advisory affects fails here.
+      # Under `node` with nothing installed, like the step above
+      # (`check-added-vulnerabilities.mts` imports only `node:*`). Its verdict
+      # changes when an advisory is published, which is why it runs in this
+      # job, whose result is never reused, and not in `check:root`. Pull
+      # requests only: a push to `main` has nothing to compare against.
+      - name: Refuse a dependency with a known vulnerability that this pull request adds
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: node ./tools/scripts/cmd/check-added-vulnerabilities.mts

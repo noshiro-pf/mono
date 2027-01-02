@@ -814,7 +814,13 @@ off would not bring back a run it had skipped. Running on every pull request
 with a checkout, it is also where a `package.json` or lockfile under
 `experimental/` is refused, and a pointer into the private repository there (the
 pattern of `check:prose:private-pointers`, by the hook's `--scan` under `node`
-with nothing installed), whatever the diff's labels.
+with nothing installed), whatever the diff's labels. And since its verdict is
+never reused, it is where a pull request that adds a dependency a known
+vulnerability affects is refused: `check-added-vulnerabilities.mts`, under
+`node` with nothing installed, reads GitHub's dependency graph comparison of the
+base and the head, which changes when an advisory is published, so it could not
+be a `check:root` guard. A version already on the base is left to Dependabot's
+alerts.
 
 ## `pull_request_target`
 
