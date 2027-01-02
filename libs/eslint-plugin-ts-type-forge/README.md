@@ -16,7 +16,7 @@ npm install --save-dev eslint-plugin-ts-type-forge
 Requires ESLint 9+ (flat config) and TypeScript. No rule is type-aware, so a
 configured TypeScript project is not required.
 
-`ts-type-forge` is an optional peer dependency whose range is the major of `ts-type-forge` the rules are written for. On another major, the package manager reports the mismatch at install (pnpm warns; npm can refuse without `--legacy-peer-deps`); use the version of this plugin released for that major.
+The rules are written for the major of `ts-type-forge` that the installed version of this plugin depends on (`npm view eslint-plugin-ts-type-forge@<version> dependencies.ts-type-forge` prints it). The package manager does not compare it with the `ts-type-forge` of your project; on another major, use the version of this plugin released for that major.
 
 ## Usage (flat config)
 

@@ -10,7 +10,7 @@ npm install --save-dev eslint-plugin-ts-data-forge
 
 Requires ESLint 9+ (flat config) and TypeScript. Some rules are type-aware and need a configured TypeScript project.
 
-`ts-data-forge` is an optional peer dependency whose range is the major of `ts-data-forge` the rules are written for. On another major, the package manager reports the mismatch at install (pnpm warns; npm can refuse without `--legacy-peer-deps`); use the version of this plugin released for that major.
+The rules are written for the major of `ts-data-forge` that the installed version of this plugin depends on (`npm view eslint-plugin-ts-data-forge@<version> dependencies.ts-data-forge` prints it). The package manager does not compare it with the `ts-data-forge` of your project; on another major, use the version of this plugin released for that major.
 
 ## Usage (flat config)
 
