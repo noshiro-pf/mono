@@ -7,4 +7,4 @@ export const ALPHABETS = [
   'k', 'l', 'm', 'n', 'o',
   'p', 'q', 'r', 's', 't',
   'u', 'v', 'w', 'x', 'y', 'z'
-] as const satisfies readonly Variable[]
+] as const satisfies readonly Variable[];
