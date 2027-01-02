@@ -6,20 +6,9 @@ import { Result } from 'ts-data-forge';
 import {
   describeFindings,
   installPinnedGitleaks,
-  isScanned,
   parseReport,
   scanFiles,
 } from './check-gitleaks.mjs';
-
-describe(isScanned, () => {
-  test('scans every file but those under experimental/', () => {
-    assert.isTrue(isScanned('apps/x/src/index.mts'));
-
-    assert.isTrue(isScanned('docs/notes.md'));
-
-    assert.isFalse(isScanned('experimental/old/config.ts'));
-  });
-});
 
 describe(parseReport, () => {
   test('reads each finding’s rule, file from the scanned root, and line', () => {
@@ -68,7 +57,7 @@ describe(describeFindings, () => {
 });
 
 describe(scanFiles, () => {
-  test('finds a token, and leaves the values public by design alone', async () => {
+  test('finds a token, experimental/ included, and leaves the values public by design alone', async () => {
     const installed = await installPinnedGitleaks();
 
     assert.isTrue(Result.isOk(installed));
@@ -100,6 +89,8 @@ describe(scanFiles, () => {
       'tools/leak.mts': `export const token = '${token}';\n`,
       'apps/demo/src/firebase/config.mts': `export const config = { apiKey: '${firebaseKey}' } as const;\n`,
       'apps/demo/public/manifest.json': `{ "key": "${publicKey}" }\n`,
+      'experimental/old/src/environments/environment.prod.ts': `export const environment = { firebase: { apiKey: '${firebaseKey}' } };\n`,
+      'experimental/old/src/leak.ts': `export const token = '${token}';\n`,
     } as const;
 
     await Promise.all(
@@ -123,9 +114,9 @@ describe(scanFiles, () => {
 
     assert.isTrue(Result.isOk(findings));
 
-    assert.deepStrictEqual(
-      findings.value.map(({ file }) => file),
-      ['tools/leak.mts'],
-    );
+    assert.deepStrictEqual(findings.value.map(({ file }) => file).toSorted(), [
+      'experimental/old/src/leak.ts',
+      'tools/leak.mts',
+    ]);
   });
 });

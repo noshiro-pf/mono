@@ -12,12 +12,14 @@ import {
   readReleaseBinaryPins,
   releaseBinaryCacheDir,
 } from '../lib/release-binaries.mjs';
-import { isUnderExperimental, listCheckoutFiles } from '../lib/repo-files.mjs';
+import { listCheckoutFiles } from '../lib/repo-files.mjs';
 import { projectRootPath } from '../project-root-path.mjs';
 
 /**
  * Runs the pinned gitleaks over every file of the checkout that git does not
- * ignore, `experimental/` aside, and fails on anything it reads as a secret.
+ * ignore, `experimental/` included, and fails on anything it reads as a secret:
+ * a key pushed there is as public as one anywhere else, and since every check
+ * workflow runs on every diff, a diff of `experimental/` alone runs this too.
  *
  * The files are copied to a directory of their own first, so that gitleaks
  * reads what git would commit and nothing `.gitignore` keeps out
@@ -35,7 +37,7 @@ export const checkRepository = async (): Promise<Result<string, string>> => {
     return installed;
   }
 
-  const files = await listCheckoutFiles({ select: isScanned });
+  const files = await listCheckoutFiles();
 
   if (Result.isErr(files)) {
     return files;
@@ -64,10 +66,6 @@ export const checkRepository = async (): Promise<Result<string, string>> => {
     await fs.rm(scanRoot, { recursive: true, force: true });
   }
 };
-
-/** Whether a file of the checkout is scanned: all but `experimental/`. */
-export const isScanned = (relativePath: string): boolean =>
-  !isUnderExperimental(relativePath);
 
 /**
  * The findings of a gitleaks JSON report, each file made relative to `scanRoot`
