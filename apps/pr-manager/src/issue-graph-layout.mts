@@ -370,7 +370,7 @@ export const levelColumn = (
   );
 
   const levelled = blocks.flatMap(({ value, size }) =>
-    Array.from({ length: size }, () => value),
+    Arr.create(asUint32(size), value),
   );
 
   return levelled.map((value, index) => value + (offsets[index] ?? 0));

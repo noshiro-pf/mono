@@ -1,3 +1,4 @@
+import { filledArray } from '../filled-array-impl.mjs';
 import { Optional } from '../functional/index.mjs';
 import { range } from '../iterator/index.mjs';
 import { asUint32, type Uint32 } from '../number/index.mjs';
@@ -218,10 +219,7 @@ class StackClass<T> implements Stack<T> {
       Math.max(StackClass.#INITIAL_CAPACITY, initialValues.length * 2),
     );
 
-    this.#mut_buffer = Array.from<unknown, T | undefined>(
-      { length: initialCapacity },
-      () => undefined,
-    );
+    this.#mut_buffer = filledArray<T | undefined>(initialCapacity, undefined);
 
     this.#mut_size = asUint32(0);
 
@@ -241,10 +239,7 @@ class StackClass<T> implements Stack<T> {
   #resize(): void {
     const newCapacity = asUint32(this.#mut_capacity * 2);
 
-    const newBuffer = Array.from<unknown, T | undefined>(
-      { length: newCapacity },
-      () => undefined,
-    );
+    const newBuffer = filledArray<T | undefined>(newCapacity, undefined);
 
     // Copy existing elements
     for (const i of range(this.#mut_size)) {

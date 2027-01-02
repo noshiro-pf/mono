@@ -446,6 +446,10 @@ if (Optional.isSome(oldestPerson)) {
 }
 ```
 
+#### Creating arrays fast
+
+`Arr.zeros(n)` and `Arr.create(n, value)` are 9 times as fast as `Array.from({ length: n }, () => value)` at 10 elements and about 30 times at 1,000, and `Arr.seq(n)` is close to that. [The report](https://github.com/noshiro-pf/mono/blob/main/libs/ts-data-forge/documents/reports/array-initialization.md) has the measurements on Node.js 22, 24 and 26, and says which form to write with and without this library.
+
 #### Importing `Arr` from `ts-data-forge/array`
 
 `Arr` is one object, and esbuild keeps an object whole once any of its members is used. The `ts-data-forge/array` subpath exports the same functions as a module of their own, so a bundle keeps only the ones it calls, with what they use. The call sites stay the same.

@@ -19,11 +19,18 @@ import type {
   SupportedLength,
 } from 'ts-type-forge';
 import { expectType } from '../../expect-type.mjs';
-import { range as rangeIterator } from '../../iterator/index.mjs';
+import { filledArray } from '../../filled-array-impl.mjs';
+import { asSafeInt } from '../../number/index.mjs';
+import * as Num from '../../number/num/impl/index.mjs';
 import type { SizeType } from '../../types.mjs';
 
 /**
  * Creates an array of zeros with the specified length.
+ *
+ * Faster than `Array.from({ length: len }, () => 0)`, which calls the function
+ * once per element.
+ *
+ * @see {@link https://github.com/noshiro-pf/mono/blob/main/libs/ts-data-forge/documents/reports/array-initialization.md | Creating an array of a given length} for the measurements
  *
  * @example
  *
@@ -45,7 +52,7 @@ export const zeros = <N extends SizeType.ArgArr>(
     ? NonEmptyArray<0>
     : readonly 0[] =>
   // eslint-disable-next-line total-functions/no-unsafe-type-assertion
-  Array.from({ length: len }, () => 0) as never;
+  filledArray(len, 0) as never;
 
 /**
  * Creates a sequence of consecutive integers from 0 to `len-1`.
@@ -68,12 +75,28 @@ export const seq = <N extends SizeType.ArgArr>(
   ? Seq<N>
   : N extends SizeType.ArgArrPositive
     ? NonEmptyArray<SizeType.Arr>
-    : readonly SizeType.Arr[] =>
+    : readonly SizeType.Arr[] => {
+  // Filled first because that makes V8, from Node.js 24 on, take the array for
+  // one without holes, which it reads faster. Node.js 22 gains nothing by it.
+  const mut_seq: number[] = filledArray(len, 0);
+
+  for (let mut_i = 1; mut_i < mut_seq.length; mut_i += 1) {
+    mut_seq[mut_i] = mut_i;
+  }
+
   // eslint-disable-next-line total-functions/no-unsafe-type-assertion
-  Array.from({ length: len }, (_, i) => i) as never;
+  return mut_seq as never;
+};
 
 /**
  * Creates a new array of the specified length, filled with the initial value.
+ *
+ * The value is stored by reference, so an object is shared by every element.
+ *
+ * Faster than `Array.from({ length: len }, () => init)`, which calls the
+ * function once per element.
+ *
+ * @see {@link https://github.com/noshiro-pf/mono/blob/main/libs/ts-data-forge/documents/reports/array-initialization.md | Creating an array of a given length} for the measurements
  *
  * @example
  *
@@ -98,7 +121,7 @@ export const create = <N extends SizeType.ArgArr, const V>(
       ? NonEmptyArray<V>
       : readonly V[] =>
   // eslint-disable-next-line total-functions/no-unsafe-type-assertion
-  Array.from({ length: Math.max(0, len) }, () => init) as never;
+  filledArray(len, init) as never;
 
 /**
  * Alias for `create`.
@@ -236,5 +259,23 @@ export function range(
   end: SafeIntWithSmallInt,
   step: NonZeroSafeIntWithSmallInt = 1,
 ): readonly SafeInt[] {
-  return Array.from(rangeIterator(start, end, step));
+  const mut_range: SafeInt[] = [];
+
+  // The loop of the iterator's `range`, written out: collecting a generator
+  // goes through the iteration protocol once per element.
+  for (
+    let mut_i: SafeInt = asSafeInt(start);
+    step > 0 ? mut_i < end : mut_i > end;
+    mut_i = asSafeInt(
+      Num.clamp(
+        mut_i + asSafeInt(step),
+        Number.MIN_SAFE_INTEGER,
+        Number.MAX_SAFE_INTEGER,
+      ),
+    )
+  ) {
+    mut_range.push(mut_i);
+  }
+
+  return mut_range;
 }
