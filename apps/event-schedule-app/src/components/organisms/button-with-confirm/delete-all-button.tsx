@@ -1,5 +1,7 @@
 import type { JSX } from 'synstate-dom';
 import { dict } from '../../../constants/index.mjs';
+import { showToast } from '../../../functions/index.mjs';
+import { toaster } from '../../../store/index.mjs';
 import { ButtonWithConfirm } from './button-with-confirm.js';
 
 const dc = dict.eventSettingsPage.section2;
@@ -20,16 +22,19 @@ const dialogConfig = {
   confirmButtonText: dict.common.buttonText.delete,
 } as const;
 
-const toastConfig = {
-  message: dc.removeAllResultMessage,
-  intent: 'none',
-} as const;
-
 export const DeleteAllButton = ({ onConfirmDeleteAll }: Props): JSX.Element => (
   <ButtonWithConfirm
     buttonConfig={buttonConfig}
     dialogConfig={dialogConfig}
-    toastConfig={toastConfig}
-    onConfirmClick={onConfirmDeleteAll}
+    onConfirmClick={() => {
+      onConfirmDeleteAll();
+
+      // A note, not a success: `'none'` asks for no `Ok`.
+      showToast({
+        toast: toaster,
+        message: dc.removeAllResultMessage,
+        intent: 'none',
+      });
+    }}
   />
 );

@@ -5,7 +5,7 @@ import {
   deriveBindable,
   type JSX,
 } from 'synstate-dom';
-import { Optional } from 'ts-data-forge';
+import { Optional, Result } from 'ts-data-forge';
 import { dict } from '../../../constants/index.mjs';
 import {
   EditEventScheduleStore,
@@ -28,15 +28,22 @@ export const EditEventScheduleEmailVerified = (): JSX.Element => {
   const { commonState$, hasNoChanges$, isLoading$, emailVerified$ } =
     EditEventScheduleStore;
 
-  const resetState = (): void => {
+  // An `Err` only before the event is read, and `EditEventSchedule` draws this
+  // form on an `Ok` read alone, so the reset button has nothing to say for it.
+  /** Resets the form to the event as read; an `Err` when none is read. */
+  const resetState = (): Result<undefined, 'not-read'> => {
     const eventSchedule = Optional.unwrap(eventSchedule$.getSnapshot());
 
-    if (eventSchedule !== undefined) {
-      EditEventScheduleStore.setEventSchedule(
-        eventSchedule,
-        Optional.unwrap(emailVerified$.getSnapshot()),
-      );
+    if (eventSchedule === undefined) {
+      return Result.err('not-read');
     }
+
+    EditEventScheduleStore.setEventSchedule(
+      eventSchedule,
+      Optional.unwrap(emailVerified$.getSnapshot()),
+    );
+
+    return Result.ok(undefined);
   };
 
   // The form starts from the event as it is stored, and again whenever that is

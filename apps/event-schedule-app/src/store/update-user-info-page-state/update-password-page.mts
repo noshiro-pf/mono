@@ -4,6 +4,7 @@ import type { StrictPick } from 'ts-type-forge';
 import { dict } from '../../constants/index.mjs';
 import {
   reauthErrorOf,
+  showSuccessToast,
   showToast,
   updatePasswordPageHasError,
   updatePasswordPageInitialState,
@@ -223,10 +224,10 @@ export const createUpdatePasswordPageStore = <
       return;
     }
 
-    showToast({
+    showSuccessToast({
       toast: deps.toast,
       message: dc.updatePassword.message.success,
-      intent: 'success',
+      after: res2,
     });
   };
 

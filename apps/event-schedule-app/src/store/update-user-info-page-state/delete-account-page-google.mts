@@ -6,6 +6,7 @@ import {
   emailInputHasError,
   emailInputInitialState,
   emailInputStateReducer,
+  showSuccessToast,
   showToast,
   type EmailInputState,
 } from '../../functions/index.mjs';
@@ -184,10 +185,10 @@ export const createDeleteAccountCreatedWithGoogleStore = <
       return;
     }
 
-    showToast({
+    showSuccessToast({
       toast: deps.toast,
       message: dc.deleteAccount.message.success,
-      intent: 'success',
+      after: res2,
     });
   };
 

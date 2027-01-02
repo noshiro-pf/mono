@@ -9,6 +9,7 @@ import { isNotUndefined, Optional, Result } from 'ts-data-forge';
 import type { StrictPick } from 'ts-type-forge';
 import { dict } from '../../constants/index.mjs';
 import {
+  showSuccessToast,
   showToast,
   updateDisplayNamePageHasError,
   updateDisplayNamePageInitialState,
@@ -154,10 +155,10 @@ export const createUpdateDisplayNamePageStore = <User extends AccountUser>(
 
     deps.auth.emitAuthStateChange(); // added because onAuthStateChanged doesn't fire on updateProfile
 
-    showToast({
+    showSuccessToast({
       toast: deps.toast,
       message: dc.updateDisplayName.message.success,
-      intent: 'success',
+      after: res,
     });
   };
 

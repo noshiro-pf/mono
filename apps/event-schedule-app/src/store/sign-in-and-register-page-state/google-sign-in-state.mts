@@ -3,7 +3,7 @@ import type { Href } from 'synstate-router';
 import { Optional, Result } from 'ts-data-forge';
 import type { StrictPick } from 'ts-type-forge';
 import { dict, routes } from '../../constants/index.mjs';
-import { showToast } from '../../functions/index.mjs';
+import { showSuccessToast, showToast } from '../../functions/index.mjs';
 import type { AppRouter } from '../router-store.mjs';
 
 export type GoogleSignInDeps = Readonly<{
@@ -52,10 +52,10 @@ export const createGoogleSignInStore = (
     // failure is not said on a page that did not ask.
     if (!isCurrent()) {
       if (Result.isOk(signInResult)) {
-        showToast({
+        showSuccessToast({
           toast: deps.toast,
           message: dc.message.success.signIn,
-          intent: 'success',
+          after: signInResult,
         });
       }
 
@@ -69,10 +69,10 @@ export const createGoogleSignInStore = (
         intent: 'danger',
       });
     } else {
-      showToast({
+      showSuccessToast({
         toast: deps.toast,
         message: dc.message.success.signIn,
-        intent: 'success',
+        after: signInResult,
       });
 
       if (pageToBack !== undefined) {

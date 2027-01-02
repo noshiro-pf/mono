@@ -19,7 +19,7 @@ import {
 } from 'synstate-dom';
 import { Arr, Optional, Result, match } from 'ts-data-forge';
 import { dict } from '../../../constants/index.mjs';
-import { showToast } from '../../../functions/index.mjs';
+import { showSuccessToast, showToast } from '../../../functions/index.mjs';
 import {
   Auth,
   EventListPageFilterStore,
@@ -278,13 +278,13 @@ const archiveOrUnarchiveHandler =
         intent: 'danger',
       });
     } else {
-      showToast({
+      showSuccessToast({
         toast: toaster,
         message: match(archiveOrUnarchive, {
           archive: dc.archivingDone,
           unarchive: dc.unArchivingDone,
         }),
-        intent: 'success',
+        after: result,
       });
 
       EventListStore.fetchEventList();
