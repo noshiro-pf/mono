@@ -45,18 +45,19 @@ const transformedCode = transformSourceCode(originalCode, isTsx, [
   replaceAnyWithUnknownTransformer(),
 ]);
 
+// A formatter such as Prettier then takes off the redundant parentheses
 const expected = dedent`
   import type { UnknownRecord } from 'ts-type-forge';
 
   export type A = Readonly<{
     name?: string;
-    point: (readonly [x: number, y: number, z?: number]);
+    point: ((readonly [x: number, y: number, z?: number]));
     meta: Readonly<{
-        description?: string;
-        tags: (readonly string[]);
-        attributes: UnknownRecord;
-        data?: unknown;
-      }>;
+      description?: string;
+      tags: ((readonly string[]));
+      attributes: UnknownRecord;
+      data?: unknown;
+    }>;
   }>;
 
   export const obj = {

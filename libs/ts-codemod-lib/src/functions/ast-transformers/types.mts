@@ -1,5 +1,7 @@
 import type * as tsm from 'ts-morph';
 
+// Before writing one, read `docs/writing-codemods.md`: what its output has to get
+// right, and what it leaves to a formatter.
 export type TsMorphTransformer = Readonly<{
   /**
    * Name identifier for this transformer.

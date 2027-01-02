@@ -29,7 +29,7 @@ describe(ensureTsTypeForgeTypeImport, () => {
         export type A = DeepReadonly<{}>;
       `),
     ).toContain(
-      "import type { DeepReadonly, UnknownRecord } from 'ts-type-forge';",
+      "import type { UnknownRecord, DeepReadonly } from 'ts-type-forge';",
     );
   });
 
@@ -109,67 +109,67 @@ describe(typeNameUse, () => {
   });
 });
 
-describe('ensureTsTypeForgeTypeImport into a multi-line named import', () => {
-  test('adds the specifier on a line of its own, keeping a trailing comma', () => {
-    expect(
-      withImport(dedent`
-        import {
-          type A,
-        } from 'ts-type-forge';
-        export type B = A;
-      `),
-    ).toBe(dedent`
-      import {
-        type A,
-        type UnknownRecord,
-      } from 'ts-type-forge';
-      export type B = A;
-    `);
-  });
-
-  test('adds no trailing comma to an import written without one', () => {
-    expect(
-      withImport(dedent`
-        import type {
-            A,
-            B
-        } from 'ts-type-forge';
-        export type C = A | B;
-      `),
-    ).toBe(dedent`
-      import type {
-          A,
-          B,
-          UnknownRecord
-      } from 'ts-type-forge';
-      export type C = A | B;
-    `);
-  });
-
-  test('keeps a comment at the end of the last line with its specifier', () => {
-    expect(
-      withImport(dedent`
+describe('ensureTsTypeForgeTypeImport into an import written in some way', () => {
+  // Where the name goes among the others is a formatter's to decide. The import
+  // has to parse, and every comment has to be there still.
+  test.each([
+    {
+      name: 'several lines with a comment at the end of the last',
+      source: dedent`
         import {
           type A, // about A
         } from 'ts-type-forge';
         export type B = A;
-      `),
-    ).toBe(dedent`
-      import {
-        type A, // about A
-        type UnknownRecord,
-      } from 'ts-type-forge';
-      export type B = A;
-    `);
-  });
-
-  test('writes the line breaks of a CRLF file', () => {
-    expect(
-      withImport(
-        "import {\r\n  type A,\r\n} from 'ts-type-forge';\r\nexport type B = A;\r\n",
-      ),
-    ).toBe(
-      "import {\r\n  type A,\r\n  type UnknownRecord,\r\n} from 'ts-type-forge';\r\nexport type B = A;\r\n",
-    );
+      `,
+      expected: dedent`
+        import { type UnknownRecord,
+          type A, // about A
+        } from 'ts-type-forge';
+        export type B = A;
+      `,
+    },
+    {
+      name: 'several lines with no trailing comma',
+      source: dedent`
+        import type {
+          A // about A
+        } from 'ts-type-forge';
+        export type B = A;
+      `,
+      expected: dedent`
+        import type { UnknownRecord,
+          A // about A
+        } from 'ts-type-forge';
+        export type B = A;
+      `,
+    },
+    {
+      name: 'a comment right after the brace',
+      source: dedent`
+        import type { // types
+          A,
+        } from 'ts-type-forge';
+        export type B = A;
+      `,
+      expected: dedent`
+        import type { UnknownRecord, // types
+          A,
+        } from 'ts-type-forge';
+        export type B = A;
+      `,
+    },
+    {
+      name: 'no name in the braces',
+      source: dedent`
+        import type {} from 'ts-type-forge';
+        export type B = 1;
+      `,
+      expected: dedent`
+        import type { UnknownRecord,} from 'ts-type-forge';
+        export type B = 1;
+      `,
+    },
+  ] as const)('$name', ({ source, expected }) => {
+    assert.strictEqual(withImport(source), expected);
   });
 });

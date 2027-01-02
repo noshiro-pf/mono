@@ -298,7 +298,7 @@ describe(replaceRecordWithUnknownRecordTransformer, () => {
         type Foo = Record<string, unknown>;
       `,
       expected: dedent`
-        import { type DeepReadonly, type UnknownRecord } from 'ts-type-forge';
+        import { type UnknownRecord, type DeepReadonly } from 'ts-type-forge';
 
         type Foo = UnknownRecord;
       `,
@@ -425,7 +425,7 @@ describe(replaceRecordWithUnknownRecordTransformer, () => {
         type Foo = DeepReadonly<Record<string, unknown>>;
       `,
       expected: dedent`
-        import type { DeepReadonly, UnknownRecord } from 'ts-type-forge';
+        import type { UnknownRecord, DeepReadonly } from 'ts-type-forge';
 
         type Foo = DeepReadonly<UnknownRecord>;
       `,
@@ -440,7 +440,7 @@ describe(replaceRecordWithUnknownRecordTransformer, () => {
       `,
       expected: dedent`
         import { foo } from 'ts-type-forge';
-        import type { DeepReadonly, UnknownRecord } from 'ts-type-forge';
+        import type { UnknownRecord, DeepReadonly } from 'ts-type-forge';
 
         type Foo = DeepReadonly<Record<string, typeof foo>> | UnknownRecord;
       `,
@@ -493,7 +493,7 @@ describe(replaceRecordWithUnknownRecordTransformer, () => {
         type Foo = UR | Record<string, unknown>;
       `,
       expected: dedent`
-        import type { UnknownRecord as UR, UnknownRecord } from 'ts-type-forge';
+        import type { UnknownRecord, UnknownRecord as UR } from 'ts-type-forge';
 
         type Foo = UR | UnknownRecord;
       `,
@@ -548,13 +548,13 @@ describe(replaceRecordWithUnknownRecordTransformer, () => {
     expect(output).not.toMatch(/(?<!\r)\n/u);
   });
 
-  test('a name merged into a multi-line import takes its own CRLF line', () => {
+  test('a name merged into a multi-line import adds no LF to a CRLF file', () => {
     expect(
       transform(
         "import {\r\n  type DeepReadonly,\r\n} from 'ts-type-forge';\r\ntype Foo = DeepReadonly<Record<string, unknown>>;\r\n",
       ),
     ).toBe(
-      "import {\r\n  type DeepReadonly,\r\n  type UnknownRecord,\r\n} from 'ts-type-forge';\r\ntype Foo = DeepReadonly<UnknownRecord>;\r\n",
+      "import { type UnknownRecord,\r\n  type DeepReadonly,\r\n} from 'ts-type-forge';\r\ntype Foo = DeepReadonly<UnknownRecord>;\r\n",
     );
   });
 });

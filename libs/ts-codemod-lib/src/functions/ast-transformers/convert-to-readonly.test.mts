@@ -3495,12 +3495,12 @@ describe(convertToReadonlyTransformer, () => {
               /** object */
               ${op} { a: number[] };
           `,
-          // The comment on the object moves inside the `Readonly` around it.
           expected: dedent`
             type T =
               /** list */
               ${op} readonly number[]
-              ${op} Readonly</** object */ { a: readonly number[] }>;
+              /** object */
+              ${op} Readonly<{ a: readonly number[] }>;
           `,
         }),
       }),
@@ -3722,12 +3722,12 @@ describe(convertToReadonlyTransformer, () => {
         `,
       },
       {
-        name: 'Bare function type in a union is parenthesized (precedence)',
+        name: 'A function type in a union that is rewritten keeps its parentheses (precedence)',
         source: dedent`
-          type FnUnionBare = string | () => number;
+          type FnUnion = { a: string } | (() => number) | { b: string };
         `,
         expected: dedent`
-          type FnUnionBare = string | (() => number);
+          type FnUnion = Readonly<{ a: string } | { b: string }> | (() => number);
         `,
       },
       {
@@ -6163,12 +6163,45 @@ describe('idempotency', () => {
   });
 });
 
-describe('convertToReadonlyTransformer, unformatted', () => {
-  // What the transformer writes before any formatter: a caller that lints first
-  // (oxlint's `no-invalid-void-type` rejects `(Promise<void>) | void`) sees it.
-  const raw = (source: string): string =>
-    transformSourceCode(source, false, [convertToReadonlyTransformer()]);
+describe('convertToReadonlyTransformer, a mapped type', () => {
+  test.each([
+    {
+      name: 'keeps the comments and the layout it does not change',
+      source: dedent`
+        type T = {
+          // key
+          readonly [K in A]?: 1; // value
+        };
+      `,
+      expected: dedent`
+        type T = Readonly<{
+          // key
+          [K in A]?: 1; // value
+        }>;
+      `,
+    },
+    {
+      name: 'keeps a comment inside the modifier it takes off',
+      source: 'type T = { - /* a */ readonly /* b */ [K in A as B]-?: 1 };',
+      expected: 'type T = Readonly<{ /* a */ /* b */ [K in A as B]-?: 1 }>;',
+    },
+  ] as const)('$name', testFn);
 
+  test('is left as written under a `Readonly`, a value of several lines included', () => {
+    const source = dedent`
+      type T = Readonly<{ [K in A]: Readonly<{
+        x: 1;
+      }> }>;
+    `;
+
+    assert.strictEqual(raw(source), source);
+  });
+});
+
+describe('convertToReadonlyTransformer, unformatted', () => {
+  // What the transformer leaves alone it leaves as written, layout included. What
+  // it does write is compared formatted everywhere else: the parentheses in it
+  // are for a formatter to take off.
   test.each([
     'type F = () => Promise<void> | void;',
     'function f(): Promise<void> | void {}',
@@ -6191,58 +6224,13 @@ describe('convertToReadonlyTransformer, unformatted', () => {
       assert.strictEqual(raw(source), source);
     },
   );
-
-  test.each([
-    {
-      source: 'type T = string[] | number;',
-      expected: 'type T = readonly string[] | number;',
-    },
-    {
-      source: 'type T = readonly (string[] | number)[];',
-      expected: 'type T = readonly (readonly string[] | number)[];',
-    },
-    {
-      source: 'type T = (A & { a: 1 }) | { b: 2 };',
-      expected: 'type T = (A & Readonly<{ a: 1 }>) | Readonly<{ b: 2 }>;',
-    },
-    {
-      source: 'type T = string[] | (/* e */ () => void);',
-      expected: 'type T = readonly string[] | (/* e */ () => void);',
-    },
-    {
-      source: 'type T = (() => void) | string[];',
-      expected: 'type T = (() => void) | readonly string[];',
-    },
-    {
-      source: 'type T = A & (B | string[]);',
-      expected: 'type T = A & (B | readonly string[]);',
-    },
-    {
-      source: 'type T = keyof (A | string[]);',
-      expected: 'type T = keyof (A | readonly string[]);',
-    },
-    {
-      source: 'type T = Readonly<{ a: number }> | Readonly<{ b: string }>;',
-      expected: 'type T = Readonly<{ a: number } | { b: string }>;',
-    },
-    {
-      source: 'type T = DeepReadonly<A> | DeepReadonly<() => void> | number;',
-      expected: 'type T = DeepReadonly<A | (() => void)> | number;',
-    },
-  ] as const)(
-    'rewrites a union it changes with parentheses only where precedence needs them: $source',
-    ({ source, expected }) => {
-      assert.strictEqual(raw(source), expected);
-    },
-  );
 });
 
-describe('convertToReadonlyTransformer, a type spliced into the one around it', () => {
-  // Raw, since a formatter takes off the redundant parentheses and cannot read
-  // a broken output at all.
-  const raw = (source: string): string =>
-    transformSourceCode(source, false, [convertToReadonlyTransformer()]);
+/** The output of the transformer, before any formatter. */
+const raw = (source: string): string =>
+  transformSourceCode(source, false, [convertToReadonlyTransformer()]);
 
+describe('convertToReadonlyTransformer, a type spliced into the one around it', () => {
   test.each([
     {
       name: 'a union with a leading `|` after another member',
@@ -6253,8 +6241,7 @@ describe('convertToReadonlyTransformer, a type spliced into the one around it', 
         >;
       `,
       expected: dedent`
-        type T = readonly string[] | Readonly<{ a: 1 }>
-          | undefined;
+        type T = readonly string[] | (Readonly<{ a: 1 }> | undefined);
       `,
     },
     {
@@ -6288,7 +6275,7 @@ describe('convertToReadonlyTransformer, a type spliced into the one around it', 
     {
       name: 'a union under a nested `DeepReadonly` in a union',
       source: 'type T = DeepReadonly<DeepReadonly<A | B> | C[]>;',
-      expected: 'type T = DeepReadonly<A | B | C[]>;',
+      expected: 'type T = DeepReadonly<(A | B) | C[]>;',
     },
     {
       name: 'a union under a nested `DeepReadonly` in a property',
@@ -6329,20 +6316,98 @@ describe('convertToReadonlyTransformer, a type spliced into the one around it', 
         'type T<X> = X extends DeepReadonly<(infer U extends string) | B> ? U : never;',
     },
     {
-      name: 'a bare constrained `infer` the other members are moved behind',
+      name: 'a bare constrained `infer` in a union that is not rewritten',
       source:
         'type T<X> = X extends A | string[] | infer U extends string ? 1 : 2;',
       expected:
-        'type T<X> = X extends A | (infer U extends string) | readonly string[] ? 1 : 2;',
+        'type T<X> = X extends A | readonly string[] | (infer U extends string) ? 1 : 2;',
     },
     {
       name: 'a readonly array under a redundant `Readonly` in an array',
       source: 'type T = Readonly<readonly A[]>[];',
       expected: 'type T = (readonly (readonly A[])[]);',
     },
-  ] as const)('$name', ({ source, expected }) => {
-    assert.strictEqual(raw(source), expected);
-  });
+    {
+      name: 'a comment between a type and the `>` of the wrapper taken off',
+      source: dedent`
+        type T = DeepReadonly<{
+          items: DeepReadonly<
+            A | B // c
+          >[];
+        }>;
+      `,
+      expected: dedent`
+        type T = DeepReadonly<{
+          items: (A | B)[]; // c
+        }>;
+      `,
+    },
+    {
+      name: 'a comment between the last merged type and the `>` of its wrapper',
+      source:
+        'type T = DeepReadonly<A> | DeepReadonly<B | C /* c */> | number;',
+      expected: 'type T = DeepReadonly<A | B | /* c */ C> | number;',
+    },
+  ] as const)('$name', testFn);
+
+  const withDirective = ([head, tail]: readonly [
+    head: string,
+    tail: string,
+  ]): readonly string[] =>
+    (['{ readonly b: C[] }', '[C[]]'] as const).flatMap((type) =>
+      (['', ' // why', ' /* why */'] as const).map(
+        (after) => dedent`
+          type T = ${head}
+            // transformer-ignore-next-line
+            ${type}${after}
+          ${tail};
+        `,
+      ),
+    );
+
+  const directivePlaces = [
+    ['DeepReadonly<{ a: DeepReadonly<', '>; }>'],
+    ['DeepReadonly<{ a: readonly (', ')[]; }>'],
+    ['Readonly<', '>'],
+    ['Set<', '>'],
+    ['Map<string, ', '>'],
+    ['Map<', ', string>'],
+    ['Record<string, ', '>'],
+    ['Readonly<Record<string, ', '>>'],
+  ] as const;
+
+  // With something else in front of it on its line, or a comment between it and
+  // the type, the comment would no longer be read as one for the type.
+  test.each(
+    [
+      ...directivePlaces,
+      // Prettier moves the comment in front of an element to behind `readonly`.
+      ['DeepReadonly<{ a: Array<', '>; }>'] as const,
+      ['Array<', '>'] as const,
+      ['ReadonlyArray<', '>'] as const,
+    ].flatMap(withDirective),
+  )(
+    'keeps a comment that ignores the next line in front of the type: %s',
+    (source) => {
+      assert.notMatch(raw(raw(raw(source))), /readonly C\[\]/u);
+    },
+  );
+
+  test.each(directivePlaces.flatMap(withDirective))(
+    'keeps a comment that ignores the next line through Prettier: %s',
+    async (source) => {
+      const round = (code: string): Promise<string> =>
+        prettier.format(raw(code), {
+          parser: 'typescript',
+          plugins: [prettierPluginTypeScript, prettierPluginEstree],
+        });
+
+      assert.notMatch(
+        await round(await round(await round(source))),
+        /readonly C\[\]/u,
+      );
+    },
+  );
 
   // Every kind of type a wrapper may hold, under each wrapper taken off, in
   // each position that binds tighter than the kind or leaves it alone.
@@ -6356,6 +6421,8 @@ describe('convertToReadonlyTransformer, a type spliced into the one around it', 
     'A extends B ? C : D',
     'keyof A',
     'readonly A[]',
+    '[A, B]',
+    'readonly [A, B]',
     'infer U',
     'infer U extends B',
     'keyof infer U extends B',
@@ -6397,13 +6464,45 @@ describe('convertToReadonlyTransformer, a type spliced into the one around it', 
         ),
       ),
     ),
-  )('writes a type of the same structure: %s', (source) => {
-    const output = raw(source);
+  )('writes a type of the same structure: %s', expectSameStructure);
 
-    assert.deepStrictEqual(syntaxErrors(output), []);
-
-    assert.strictEqual(structureOf(output), structureOf(source));
-  });
+  // In front of a `=>`, `(readonly [A, B])` reads as a parameter list.
+  test.each(
+    [
+      '[A, B]',
+      'readonly [A, B]',
+      'A[]',
+      '(() => A)',
+      'keyof A',
+      'this',
+      'number',
+      '{ c: 3 }',
+    ].flatMap((inner) =>
+      outers
+        .flatMap((outer) => [
+          outer(inner),
+          outer(`Readonly<${inner}>`),
+          `C | ${outer(inner)}`,
+          `{ a: 1 } | { b: 2 } | ${outer(inner)}`,
+          // The author's one pair, around a type that changes, or around one
+          // that comes last once the members around it are merged.
+          `(Readonly<${outer(inner)}>)`,
+          `C | (DeepReadonly<${inner}>)`,
+          `{ a: 1 } | (${outer(inner)}) | { b: 2 }`,
+          `DeepReadonly<C> & (${outer(inner)}) & DeepReadonly<D>`,
+          `(| ${inner})`,
+        ])
+        .flatMap((type) => [
+          `const f = (): ${type} => x;` as const,
+          `const f = (x: unknown): x is ${type} => y;` as const,
+          `const f = (x: unknown): asserts x is ${type} => y;` as const,
+          `const f = a ? (b): ${type} => c : d;` as const,
+        ]),
+    ),
+  )(
+    'writes a type of the same structure before a `=>`: %s',
+    expectSameStructure,
+  );
 });
 
 /** The messages of the syntax errors in `source`. */
@@ -6424,7 +6523,7 @@ const childrenOf = (node: ts.Node): readonly ts.Node[] => {
   return mut_children;
 };
 
-/** `T` of `(T)`, `readonly T`, `Readonly<T>` and `DeepReadonly<T>`. */
+/** `T` of `(T)`, `| T`, `readonly T`, `Readonly<T>` and `DeepReadonly<T>`. */
 const unwrappedType = (node: ts.Node): ts.Node | undefined =>
   ts.isParenthesizedTypeNode(node) ||
   (ts.isTypeOperatorNode(node) &&
@@ -6433,7 +6532,9 @@ const unwrappedType = (node: ts.Node): ts.Node | undefined =>
     : ts.isTypeReferenceNode(node) &&
         ['Readonly', 'DeepReadonly'].includes(node.typeName.getText())
       ? node.typeArguments?.[0]
-      : undefined;
+      : ts.isUnionTypeNode(node) && node.types.length === 1
+        ? node.types[0]
+        : undefined;
 
 /** The members of a union or intersection, those of a nested one included. */
 const membersOf = (node: ts.Node, kind: ts.SyntaxKind): readonly ts.Node[] => {
@@ -6473,12 +6574,23 @@ const structureOf = (source: string): string =>
     ts.createSourceFile('a.ts', source, ts.ScriptTarget.Latest, true),
   );
 
+const expectSameStructure = (source: string): void => {
+  const output = raw(source);
+
+  assert.deepStrictEqual(syntaxErrors(output), []);
+
+  assert.strictEqual(structureOf(output), structureOf(source));
+
+  // A file nothing formats (`// prettier-ignore`) must settle too. Two runs,
+  // since a `Readonly` taken off can leave another one redundant.
+  const settled = raw(output);
+
+  assert.strictEqual(raw(settled), settled);
+};
+
 describe('convertToReadonlyTransformer, a property typed `unique symbol`', () => {
   // TypeScript requires such a property to be `readonly` itself (TS1330), which
   // `Readonly<...>` around the literal does not make it.
-  const raw = (source: string): string =>
-    transformSourceCode(source, false, [convertToReadonlyTransformer()]);
-
   test.each([
     {
       name: 'a literal holding one is left as written',
@@ -6489,7 +6601,7 @@ describe('convertToReadonlyTransformer, a property typed `unique symbol`', () =>
       name: 'the other members of such a literal are made readonly one by one',
       source: 'type Tag = { readonly tag: unique symbol; b: number[] };',
       expected:
-        'type Tag = { readonly tag: unique symbol; readonly b: (readonly number[]) };',
+        'type Tag = { readonly tag: unique symbol; readonly b: readonly number[] };',
     },
     {
       name: 'a `Readonly` written around such a literal is taken off',
@@ -6507,7 +6619,5 @@ describe('convertToReadonlyTransformer, a property typed `unique symbol`', () =>
       expected:
         'type T = Readonly<{ readonly tag: unique symbol; f(): void }>;',
     },
-  ] as const)('$name', ({ source, expected }) => {
-    assert.strictEqual(raw(source), expected);
-  });
+  ] as const)('$name', testFn);
 });

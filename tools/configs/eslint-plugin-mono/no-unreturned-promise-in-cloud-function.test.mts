@@ -52,6 +52,41 @@ describe('no-unreturned-promise-in-cloud-function', () => {
           `,
         },
         {
+          name: 'a promise assigned to what may be awaited later',
+          code: dedent`
+            ${prelude}
+            functions.https.onCall(async (data) => {
+              let mut_task: Promise<void> | undefined = undefined;
+              const mut_tasks: Record<string, Promise<unknown>> = {};
+
+              if (data === 1) {
+                mut_task = run();
+              }
+
+              mut_task ??= run();
+              mut_tasks['other'] = other();
+              data === 2 && (mut_task = run());
+              void (mut_task = run());
+
+              await mut_task;
+              await Promise.all(Object.values(mut_tasks));
+            });
+          `,
+        },
+        {
+          name: '`void` of what is no promise, and a promise only tested',
+          code: dedent`
+            ${prelude}
+            declare const maybe: Promise<void> | undefined;
+            functions.https.onCall(() => void log('x'));
+            functions.https.onCall(() => {
+              maybe && log('x');
+
+              return void log('x');
+            });
+          `,
+        },
+        {
           name: 'a statement that is not a promise',
           code: dedent`
             ${prelude}
@@ -122,6 +157,74 @@ describe('no-unreturned-promise-in-cloud-function', () => {
           errors: [
             { messageId: unreturnedPromise },
             { messageId: unreturnedPromise },
+          ],
+        },
+        {
+          name: 'a promise discarded with `void` in what the handler returns',
+          code: dedent`
+            ${prelude}
+            functions.https.onCall(() => void run().catch(log));
+            functions.https.onCall(() => {
+              return void run();
+            });
+            functions.https.onCall((data) => {
+              if (data === 1) {
+                return void run();
+              }
+
+              return other();
+            });
+            functions.https.onCall((data) =>
+              data === 1 ? (void run() as unknown) : other(),
+            );
+          `,
+          errors: [
+            { messageId: unreturnedPromise, line: 6 },
+            { messageId: unreturnedPromise, line: 8 },
+            { messageId: unreturnedPromise, line: 12 },
+            { messageId: unreturnedPromise, line: 18 },
+          ],
+        },
+        {
+          name: 'a discarded promise behind stacked type wrappers',
+          code: dedent`
+            ${prelude}
+            declare const opaque: () => unknown;
+            functions.https.onCall(() => {
+              run() as unknown;
+              void (run()! satisfies unknown as undefined);
+              (opaque() ?? opaque()) as Promise<void>;
+            });
+            functions.https.onCall(() => <undefined>(void (<unknown>run()))!);
+          `,
+          errors: [
+            { messageId: unreturnedPromise, line: 8 },
+            { messageId: unreturnedPromise, line: 9 },
+            { messageId: unreturnedPromise, line: 10 },
+            { messageId: unreturnedPromise, line: 12 },
+          ],
+        },
+        {
+          name: 'a promise left behind in a part of a statement',
+          code: dedent`
+            ${prelude}
+            functions.https.onCall((data) => {
+              let mut_task: Promise<void> | undefined = undefined;
+
+              data === 1 && run();
+              data === 2 ? (mut_task = run()) : void other();
+              data === 3 || run();
+              run() ?? log('x');
+
+              return data === 4 || void other();
+            });
+          `,
+          errors: [
+            { messageId: unreturnedPromise, line: 9 },
+            { messageId: unreturnedPromise, line: 10 },
+            { messageId: unreturnedPromise, line: 11 },
+            { messageId: unreturnedPromise, line: 12 },
+            { messageId: unreturnedPromise, line: 14 },
           ],
         },
         {

@@ -1,24 +1,15 @@
 import * as tsm from 'ts-morph';
 
 /**
- * Determines if parentheses should be avoided when adding 'readonly' prefix to a type.
+ * Whether `node` is the type of a type predicate (`x is T`).
  *
- * Parentheses should be AVOIDED in these specific contexts:
- * - Type predicates: `x is [T, U]` -> `x is readonly [T, U]` (not `x is (readonly [T, U])`)
- *   because parentheses around the type in a type predicate cause syntax errors
- *
- * For all other contexts, we keep parentheses for safety to avoid precedence issues,
- * relying on prettier to remove unnecessary ones.
- *
+ * @deprecated What one pair of parentheses changes is a type in front of a `=>`,
+ *   where `(readonly [A, B])` or `(A)` reads as a parameter list, in a return
+ *   type as much as in a type predicate, and two pairs of them are read right
+ *   everywhere. Nothing in the library uses this any more; the next major
+ *   removes it.
  * @param node - The type node to check
- * @returns true if parentheses should be avoided, false otherwise (keep parentheses)
+ * @returns true if the parent of `node` is a type predicate
  */
-export const shouldAvoidParenthesesForReadonly = (node: tsm.Node): boolean => {
-  const parent = node.getParent();
-
-  // Check if parent is TypePredicate: x is T
-  // In this case, we MUST avoid parentheses: x is readonly T (not x is (readonly T))
-  // because `x is (readonly T)` is a syntax error
-  // For all other cases, keep parentheses for safety
-  return parent?.isKind(tsm.SyntaxKind.TypePredicate) ?? false;
-};
+export const shouldAvoidParenthesesForReadonly = (node: tsm.Node): boolean =>
+  node.getParent()?.isKind(tsm.SyntaxKind.TypePredicate) ?? false;
