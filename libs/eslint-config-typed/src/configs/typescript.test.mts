@@ -318,4 +318,91 @@ describe(eslintConfigForTypeScript, () => {
       );
     });
   });
+
+  // Redefining `Omit`, `Pick` and the other standard-library types in a module
+  // is reported by `@typescript-eslint/no-shadow` alone: a value binding
+  // through `builtinGlobals`, a type-only one through `builtinGlobals` and
+  // `ignoreTypeValueShadow: false` together, either option at its default
+  // letting it pass. (In a script or `declare global`, a type alias or
+  // interface named after one of these, which the standard library declares as
+  // type aliases, is TypeScript's own `TS2300`; a value of the name there
+  // leaves the type as it is.)
+  describe('a binding named after a standard-library type', () => {
+    test.each([
+      { kind: 'a type alias', name: 'Omit', code: 'export type Omit<T> = T;' },
+      {
+        kind: 'an interface',
+        name: 'Pick',
+        code: dedent`
+          export interface Pick {
+            readonly a: number;
+          }
+        `,
+      },
+      { kind: 'a class', name: 'Exclude', code: 'export class Exclude {}' },
+      {
+        kind: 'a variable',
+        name: 'Extract',
+        code: 'export const Extract = 1;',
+      },
+      {
+        kind: 'a type parameter',
+        name: 'Record',
+        code: 'export const f = <Record,>(x: Record): Record => x;',
+      },
+      {
+        kind: 'an `infer`',
+        name: 'NonNullable',
+        code: dedent`
+          export type A<T> = T extends readonly (infer NonNullable)[]
+            ? NonNullable
+            : never;
+        `,
+      },
+      {
+        kind: 'a mapped-type key',
+        name: 'Required',
+        code: 'export type M<K extends string> = Readonly<{ [Required in K]: Required }>;',
+      },
+      {
+        kind: 'an import',
+        name: 'Partial',
+        code: dedent`
+          import type { Partial } from './partial.mjs';
+
+          export type P = Partial;
+        `,
+      },
+      {
+        kind: 'a namespace',
+        name: 'Readonly',
+        code: dedent`
+          export namespace Readonly {
+            export const a = 1;
+          }
+        `,
+      },
+    ] as const)('$kind is reported', async ({ name, code }) => {
+      // Without `--fix`, which would rewrite some fixtures first (an interface
+      // into a type alias).
+      const [result] = await eslintWithoutFix.lintText(`${code}\n`, {
+        filePath: path.join(packageRoot, 'src/entry-point.mts'),
+      });
+
+      assert.isDefined(result);
+
+      // The report that this name shadows a global, not another in the fixture;
+      // a failure prints the no-shadow reports about globals.
+      expect(
+        result.messages
+          .filter(
+            ({ ruleId, messageId }) =>
+              ruleId === '@typescript-eslint/no-shadow' &&
+              messageId === 'noShadowGlobal',
+          )
+          .map(({ message }) => message)
+          .join('\n'),
+      ).toContain(`'${name}'`);
+    });
+  });
 });

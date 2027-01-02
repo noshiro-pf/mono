@@ -150,6 +150,10 @@ export const typescriptEslintRules = {
   '@typescript-eslint/no-shadow': [
     'error',
     {
+      // `builtinGlobals` is what reports a module's own `Omit`, `Pick` or other
+      // standard-library type, and `ignoreTypeValueShadow: false` is what lets
+      // it report a type-only one, such as a type alias or a type parameter
+      // (`typescript.test.mts` holds them to it).
       builtinGlobals: true,
       hoist: 'all',
       ignoreTypeValueShadow: false,
